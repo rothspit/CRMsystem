@@ -3,7 +3,12 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { getBusinessToday } from '@/lib/business-date'
-import { CRM_API_BASE, IDOL_STORE_ID, idolWaitStatusBadge } from '@/lib/crm-api'
+import { CRM_API_BASE, HITODUMA_NISHI_STORE_ID, IDOL_STORE_ID, idolWaitStatusBadge } from '@/lib/crm-api'
+import {
+  getScheduledCastsForDate,
+  mergeHitodumaSchedulesForIdolCasts,
+  parseCastsFromResponse,
+} from '@/lib/merge-idol-schedules'
 
 export default function ScheduleSection() {
   const [girls, setGirls] = useState<any[]>([])
@@ -39,31 +44,40 @@ export default function ScheduleSection() {
         const baseUrl = CRM_API_BASE
 
         // schedules API は年齢を返さないので、casts API で補完する
-        const [schedulesRes, castsRes] = await Promise.all([
+        // 人妻の蜜と同一キャストは、蜜側の出勤をアイドル学園側に反映する
+        const [schedulesRes, hitodumaSchedulesRes, castsRes] = await Promise.all([
           fetch(`${baseUrl}/idol/schedules?store_id=${IDOL_STORE_ID}&date=${selectedDate}`, { cache: 'no-store' }),
+          fetch(`${baseUrl}/idol/schedules?store_id=${HITODUMA_NISHI_STORE_ID}&date=${selectedDate}`, { cache: 'no-store' }),
           fetch(`${baseUrl}/idol/casts?store_id=${IDOL_STORE_ID}`, { cache: 'no-store' }),
         ])
 
         if (!schedulesRes.ok) throw new Error('Failed to fetch schedules from CRM')
+        if (!hitodumaSchedulesRes.ok) throw new Error('Failed to fetch hitoduma schedules from CRM')
         if (!castsRes.ok) throw new Error('Failed to fetch casts from CRM')
 
         const schedulesJson = await schedulesRes.json()
+        const hitodumaSchedulesJson = await hitodumaSchedulesRes.json()
         const castsJson = await castsRes.json()
 
-        const castsArray = Array.isArray(castsJson) ? castsJson : (castsJson.casts || castsJson.data || [])
+        const castsArray = parseCastsFromResponse(castsJson)
+        const idolCastIds = new Set<number>()
         const ageByCastId = new Map<number, number>()
         for (const c of castsArray) {
           const id = Number(c?.id)
           const age = Number(c?.age)
-          if (Number.isFinite(id) && Number.isFinite(age)) {
-            ageByCastId.set(id, age)
+          if (Number.isFinite(id)) {
+            idolCastIds.add(id)
+            if (Number.isFinite(age)) ageByCastId.set(id, age)
           }
         }
 
-        // Schedules endpoint returns an array of days inside `schedules`.
-        // We requested a specific date so we take the first item's casts.
-        const dayData = schedulesJson.schedules && schedulesJson.schedules.length > 0 ? schedulesJson.schedules[0] : null
-        const scheduledCasts = dayData ? dayData.casts : []
+        const idolDayCasts = getScheduledCastsForDate(schedulesJson, selectedDate)
+        const hitodumaDayCasts = getScheduledCastsForDate(hitodumaSchedulesJson, selectedDate)
+        const scheduledCasts = mergeHitodumaSchedulesForIdolCasts(
+          idolDayCasts,
+          hitodumaDayCasts,
+          idolCastIds,
+        )
         
         const activeStatuses = ['出勤', '即案内可能', '待機中', '接客中']
         const filtered = scheduledCasts

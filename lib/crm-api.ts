@@ -4,6 +4,12 @@ export const CRM_API_BASE =
 
 export const IDOL_STORE_ID = parseInt(process.env.NEXT_PUBLIC_IDOL_STORE_ID || '2', 10)
 
+/** 人妻の蜜 西船橋 — アイドル学園と同一キャストの出勤を補完する際に使用 */
+export const HITODUMA_NISHI_STORE_ID = parseInt(
+  process.env.NEXT_PUBLIC_HITODUMA_STORE_ID || '1',
+  10,
+)
+
 export const IDOL_STORE_CODE = process.env.NEXT_PUBLIC_IDOL_STORE_CODE || 'idol_funabashi'
 
 export function crmUrl(path: string): string {

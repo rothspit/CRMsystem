@@ -2,7 +2,12 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { getBusinessToday } from '@/lib/business-date'
-import { CRM_API_BASE, IDOL_STORE_ID, idolWaitStatusBadge } from '@/lib/crm-api'
+import { CRM_API_BASE, HITODUMA_NISHI_STORE_ID, IDOL_STORE_ID, idolWaitStatusBadge } from '@/lib/crm-api'
+import {
+  getScheduledCastsForDate,
+  mergeHitodumaSchedulesForIdolCasts,
+  parseCastsFromResponse,
+} from '@/lib/merge-idol-schedules'
 
 const DAYS = ['日', '月', '火', '水', '木', '金', '土']
 
@@ -37,15 +42,47 @@ export default function SchedulePage() {
 
     const fetchSchedules = async () => {
       try {
-        const res = await fetch(
-          `${CRM_API_BASE}/idol/schedules?store_id=${IDOL_STORE_ID}&date=${dateStr}`,
-          { cache: 'no-store' },
-        )
-        if (!res.ok) throw new Error('Failed to fetch schedules')
-        
-        const json = await res.json()
-        const dayData = json.schedules && json.schedules.length > 0 ? json.schedules[0] : null
-        const scheduledCasts = dayData ? dayData.casts : []
+        const [idolRes, hitodumaRes, castsRes] = await Promise.all([
+          fetch(
+            `${CRM_API_BASE}/idol/schedules?store_id=${IDOL_STORE_ID}&date=${dateStr}`,
+            { cache: 'no-store' },
+          ),
+          fetch(
+            `${CRM_API_BASE}/idol/schedules?store_id=${HITODUMA_NISHI_STORE_ID}&date=${dateStr}`,
+            { cache: 'no-store' },
+          ),
+          fetch(`${CRM_API_BASE}/idol/casts?store_id=${IDOL_STORE_ID}`, { cache: 'no-store' }),
+        ])
+        if (!idolRes.ok) throw new Error('Failed to fetch schedules')
+        if (!hitodumaRes.ok) throw new Error('Failed to fetch hitoduma schedules')
+        if (!castsRes.ok) throw new Error('Failed to fetch casts')
+
+        const idolJson = await idolRes.json()
+        const hitodumaJson = await hitodumaRes.json()
+        const castsJson = await castsRes.json()
+
+        const castsArray = parseCastsFromResponse(castsJson)
+        const idolCastIds = new Set<number>()
+        const ageByCastId = new Map<number, number>()
+        for (const c of castsArray) {
+          const id = Number(c?.id)
+          const age = Number(c?.age)
+          if (Number.isFinite(id)) {
+            idolCastIds.add(id)
+            if (Number.isFinite(age)) ageByCastId.set(id, age)
+          }
+        }
+
+        const idolDayCasts = getScheduledCastsForDate(idolJson, dateStr)
+        const hitodumaDayCasts = getScheduledCastsForDate(hitodumaJson, dateStr)
+        const scheduledCasts = mergeHitodumaSchedulesForIdolCasts(
+          idolDayCasts,
+          hitodumaDayCasts,
+          idolCastIds,
+        ).map((c) => ({
+          ...c,
+          age: c?.age ?? ageByCastId.get(Number(c?.cast_id ?? c?.id)),
+        }))
         
         if (!ignore) {
           setCasts(scheduledCasts)
