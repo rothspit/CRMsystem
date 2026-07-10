@@ -3,12 +3,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { getBusinessToday } from '@/lib/business-date'
-import { CRM_API_BASE, HITODUMA_NISHI_STORE_ID, IDOL_STORE_ID, idolWaitStatusBadge } from '@/lib/crm-api'
-import {
-  getScheduledCastsForDate,
-  mergeHitodumaSchedulesForIdolCasts,
-  parseCastsFromResponse,
-} from '@/lib/merge-idol-schedules'
+import { idolWaitStatusBadge } from '@/lib/crm-api'
 
 export default function ScheduleSection() {
   const [girls, setGirls] = useState<any[]>([])
@@ -38,62 +33,31 @@ export default function ScheduleSection() {
   const [selectedDate, setSelectedDate] = useState(dates[0].date)
 
   useEffect(() => {
+    let cancelled = false
+
     async function getGirlsByDate() {
       setLoading(true)
       try {
-        const baseUrl = CRM_API_BASE
-
-        // schedules API は年齢を返さないので、casts API で補完する
-        // 人妻の蜜と同一キャストは、蜜側の出勤をアイドル学園側に反映する
-        const [schedulesRes, hitodumaSchedulesRes, castsRes] = await Promise.all([
-          fetch(`${baseUrl}/idol/schedules?store_id=${IDOL_STORE_ID}&date=${selectedDate}`, { cache: 'no-store' }),
-          fetch(`${baseUrl}/idol/schedules?store_id=${HITODUMA_NISHI_STORE_ID}&date=${selectedDate}`, { cache: 'no-store' }),
-          fetch(`${baseUrl}/idol/casts?store_id=${IDOL_STORE_ID}`, { cache: 'no-store' }),
-        ])
-
-        if (!schedulesRes.ok) throw new Error('Failed to fetch schedules from CRM')
-        if (!hitodumaSchedulesRes.ok) throw new Error('Failed to fetch hitoduma schedules from CRM')
-        if (!castsRes.ok) throw new Error('Failed to fetch casts from CRM')
-
-        const schedulesJson = await schedulesRes.json()
-        const hitodumaSchedulesJson = await hitodumaSchedulesRes.json()
-        const castsJson = await castsRes.json()
-
-        const castsArray = parseCastsFromResponse(castsJson)
-        const idolCastIds = new Set<number>()
-        const ageByCastId = new Map<number, number>()
-        for (const c of castsArray) {
-          const id = Number(c?.id)
-          const age = Number(c?.age)
-          if (Number.isFinite(id)) {
-            idolCastIds.add(id)
-            if (Number.isFinite(age)) ageByCastId.set(id, age)
-          }
+        const res = await fetch(`/api/idol/schedules?date=${selectedDate}`, {
+          cache: 'no-store',
+        })
+        if (!res.ok) throw new Error('Failed to fetch schedules')
+        const json = await res.json()
+        if (!cancelled) {
+          setGirls(json.casts ?? [])
         }
-
-        const idolDayCasts = getScheduledCastsForDate(schedulesJson, selectedDate)
-        const hitodumaDayCasts = getScheduledCastsForDate(hitodumaSchedulesJson, selectedDate)
-        const scheduledCasts = mergeHitodumaSchedulesForIdolCasts(
-          idolDayCasts,
-          hitodumaDayCasts,
-          idolCastIds,
-        )
-        
-        const activeStatuses = ['出勤', '即案内可能', '待機中', '接客中']
-        const filtered = scheduledCasts
-          .filter((c: any) => activeStatuses.includes(c.status))
-          .map((c: any) => ({
-            ...c,
-            age: c?.age ?? ageByCastId.get(Number(c?.cast_id)),
-          }))
-        setGirls(filtered)
       } catch (err) {
         console.error(err)
+        if (!cancelled) setGirls([])
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
+
     getGirlsByDate()
+    return () => {
+      cancelled = true
+    }
   }, [selectedDate])
 
   // 画像URLを取得するヘルパー関数
@@ -156,7 +120,14 @@ export default function ScheduleSection() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {girls.length === 0 ? (
+        {loading ? (
+          Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={`schedule-skeleton-${i}`}
+              className="aspect-[4/5] rounded-2xl bg-pink-50 border border-pink-100 animate-pulse"
+            />
+          ))
+        ) : girls.length === 0 ? (
           <div className="col-span-full py-10 px-4 text-center bg-white rounded-3xl border border-pink-100 shadow-sm">
             <>
               <span className="font-bold text-lg text-pink-500">✨ 美少女たちが出勤検討中！ ✨</span>
