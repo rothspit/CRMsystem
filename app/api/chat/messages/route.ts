@@ -5,33 +5,32 @@ import { notifyStaffNewChatMessage } from '@/lib/chat-notify'
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
-function cleanSessionId(raw: string | null): string | null {
+function cleanAnonymousSessionId(raw: string | null): string | null {
   if (!raw) return null
   const id = raw.trim()
-  if (!isValidSessionId(id)) return null
+  // Customer-bound threads (c_*) are only accessible via authenticated customer/admin APIs
+  if (!isValidSessionId(id) || id.startsWith('c_')) return null
   return id
 }
 
 export async function GET(request: NextRequest) {
-  const sessionId = cleanSessionId(request.nextUrl.searchParams.get('sessionId'))
+  const sessionId = cleanAnonymousSessionId(request.nextUrl.searchParams.get('sessionId'))
   if (!sessionId) {
     return NextResponse.json({ error: 'sessionId required' }, { status: 400 })
   }
 
-  const [messages, session] = await Promise.all([
-    listMessages(sessionId),
-    getSession(sessionId),
-  ])
+  const session = await getSession(sessionId)
+  if (session?.kind === 'identified') {
+    return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+  }
 
+  const messages = await listMessages(sessionId)
   return NextResponse.json({
     messages,
     session: session
       ? {
           session_id: session.session_id,
           kind: session.kind,
-          phone: session.phone,
-          customer_name: session.customer_name,
-          has_pin: Boolean(session.pin),
         }
       : null,
   })
@@ -40,7 +39,9 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json()
-    const sessionId = cleanSessionId(typeof body.sessionId === 'string' ? body.sessionId : null)
+    const sessionId = cleanAnonymousSessionId(
+      typeof body.sessionId === 'string' ? body.sessionId : null,
+    )
     const content = typeof body.content === 'string' ? body.content : ''
     const sender = body.sender === 'staff' ? 'staff' : 'user'
 
@@ -49,6 +50,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (sender !== 'user') {
+      return NextResponse.json({ error: 'forbidden' }, { status: 403 })
+    }
+
+    const existing = await getSession(sessionId)
+    if (existing?.kind === 'identified') {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 })
     }
 

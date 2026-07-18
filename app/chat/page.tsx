@@ -11,30 +11,12 @@ type ChatMessage = {
   created_at: string
 }
 
-type ChatProfile = {
-  kind: 'anonymous' | 'identified'
-  phone?: string
-  customer_name?: string
-  has_pin?: boolean
-}
-
-type GateMode = 'choose' | 'identify' | 'chat'
+type GateMode = 'choose' | 'chat'
 
 const SESSION_KEY = 'chat_session_id'
-const PROFILE_KEY = 'chat_profile'
 
 function createAnonymousSessionId(): string {
   return `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`
-}
-
-function loadStoredProfile(): ChatProfile | null {
-  try {
-    const raw = localStorage.getItem(PROFILE_KEY)
-    if (!raw) return null
-    return JSON.parse(raw) as ChatProfile
-  } catch {
-    return null
-  }
 }
 
 export default function ChatPage() {
@@ -42,25 +24,15 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [inputText, setInputText] = useState('')
   const [sessionId, setSessionId] = useState('')
-  const [profile, setProfile] = useState<ChatProfile | null>(null)
   const [sending, setSending] = useState(false)
-  const [identifying, setIdentifying] = useState(false)
-  const [phone, setPhone] = useState('')
-  const [customerName, setCustomerName] = useState('')
-  const [pin, setPin] = useState('')
-  const [pinRequired, setPinRequired] = useState(false)
-  const [error, setError] = useState('')
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const storedId = localStorage.getItem(SESSION_KEY)
-    const storedProfile = loadStoredProfile()
-    if (storedId && /^[a-zA-Z0-9_-]{8,80}$/.test(storedId)) {
+    // Only resume anonymous (non c_) sessions on the public chat page
+    if (storedId && /^[a-zA-Z0-9_-]{8,80}$/.test(storedId) && !storedId.startsWith('c_')) {
       setSessionId(storedId)
-      setProfile(storedProfile)
       setMode('chat')
-      if (storedProfile?.phone) setPhone(storedProfile.phone)
-      if (storedProfile?.customer_name) setCustomerName(storedProfile.customer_name)
     }
   }, [])
 
@@ -75,16 +47,6 @@ export default function ChatPage() {
         if (!res.ok) return
         const data = await res.json()
         if (Array.isArray(data.messages)) setMessages(data.messages)
-        if (data.session) {
-          const nextProfile: ChatProfile = {
-            kind: data.session.kind,
-            phone: data.session.phone,
-            customer_name: data.session.customer_name,
-            has_pin: data.session.has_pin,
-          }
-          setProfile(nextProfile)
-          localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile))
-        }
       } catch {
         // ignore transient errors
       }
@@ -102,61 +64,8 @@ export default function ChatPage() {
   const enterAnonymous = () => {
     const id = createAnonymousSessionId()
     localStorage.setItem(SESSION_KEY, id)
-    const nextProfile: ChatProfile = { kind: 'anonymous' }
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile))
     setSessionId(id)
-    setProfile(nextProfile)
     setMode('chat')
-    setError('')
-  }
-
-  const identify = async () => {
-    setIdentifying(true)
-    setError('')
-    try {
-      const fromSessionId =
-        sessionId && !sessionId.startsWith('c_') ? sessionId : localStorage.getItem(SESSION_KEY) || undefined
-
-      const res = await fetch('/api/chat/identify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone,
-          customerName,
-          pin: pin || undefined,
-          fromSessionId: fromSessionId || undefined,
-        }),
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        if (data.code === 'pin_required') setPinRequired(true)
-        setError(data.error || '確認に失敗しました')
-        return
-      }
-
-      localStorage.setItem(SESSION_KEY, data.sessionId)
-      const nextProfile: ChatProfile = {
-        kind: 'identified',
-        phone: data.session.phone,
-        customer_name: data.session.customer_name,
-        has_pin: data.session.has_pin,
-      }
-      localStorage.setItem(PROFILE_KEY, JSON.stringify(nextProfile))
-      setSessionId(data.sessionId)
-      setProfile(nextProfile)
-      setMode('chat')
-      setPinRequired(false)
-    } catch {
-      setError('通信エラーです')
-    } finally {
-      setIdentifying(false)
-    }
-  }
-
-  const switchAccount = () => {
-    setMode('identify')
-    setPinRequired(false)
-    setError('')
   }
 
   const handleSend = async (e: React.FormEvent) => {
@@ -210,16 +119,21 @@ export default function ChatPage() {
             <div className="bg-white rounded-2xl shadow p-5 space-y-2">
               <h1 className="text-lg font-black text-slate-800">ご利用方法を選んでください</h1>
               <p className="text-xs text-slate-500 leading-relaxed">
-                電話番号で始めると、次回以降も同じやり取りを続けられます（予約時と同じ番号推奨）。
+                継続的なやり取りはログイン顧客ページが安全です。匿名は簡単な質問向けです。
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => setMode('identify')}
-              className="w-full py-4 rounded-2xl font-bold text-white bg-gradient-to-r from-blue-500 to-cyan-500 shadow-lg active:scale-[0.98]"
+            <Link
+              href="/customer/login"
+              className="block w-full py-4 rounded-2xl font-bold text-white text-center bg-gradient-to-r from-pink-500 to-rose-500 shadow-lg active:scale-[0.98]"
             >
-              電話番号で続ける
-            </button>
+              ログインしてチャット
+            </Link>
+            <Link
+              href="/customer/register"
+              className="block w-full py-4 rounded-2xl font-bold text-pink-700 text-center bg-white border border-pink-200 shadow active:scale-[0.98]"
+            >
+              新規登録してはじめる
+            </Link>
             <button
               type="button"
               onClick={enterAnonymous}
@@ -233,77 +147,6 @@ export default function ChatPage() {
     )
   }
 
-  if (mode === 'identify') {
-    return (
-      <div className="min-h-[100dvh] bg-slate-100 flex flex-col">
-        <div className="bg-slate-900 text-white p-3 flex items-center gap-2">
-          <button type="button" onClick={() => setMode('choose')} className="text-xl" aria-label="戻る">
-            ⬅
-          </button>
-          <span className="font-bold text-sm">顧客情報の入力</span>
-        </div>
-        <div className="flex-1 flex items-center justify-center p-6">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void identify()
-            }}
-            className="w-full max-w-md bg-white rounded-2xl shadow p-5 space-y-4"
-          >
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">電話番号</label>
-              <input
-                type="tel"
-                required
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="09012345678"
-                className="w-full px-4 py-3 border border-slate-200 rounded-xl text-lg tracking-wider"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">お名前（任意）</label>
-              <input
-                type="text"
-                value={customerName}
-                onChange={(e) => setCustomerName(e.target.value)}
-                placeholder="山田"
-                className="w-full px-4 py-3 border border-slate-200 rounded-xl"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1">
-                暗証番号4桁（任意 / 再訪問時の保護）
-              </label>
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={4}
-                value={pin}
-                onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, '').slice(0, 4))}
-                placeholder={pinRequired ? '設定済みの暗証番号' : '未設定なら空欄でOK'}
-                className="w-full px-4 py-3 border border-slate-200 rounded-xl tracking-[0.4em] text-center"
-              />
-            </div>
-            {error && <p className="text-sm text-red-600">{error}</p>}
-            <button
-              type="submit"
-              disabled={identifying || phone.replace(/[^0-9]/g, '').length < 10}
-              className="w-full py-3 rounded-xl font-bold text-white bg-green-600 disabled:opacity-40"
-            >
-              {identifying ? '確認中...' : 'チャットを開始'}
-            </button>
-          </form>
-        </div>
-      </div>
-    )
-  }
-
-  const title =
-    profile?.kind === 'identified'
-      ? `${profile.customer_name || 'お客様'}（${profile.phone || ''}）`
-      : '匿名チャット'
-
   return (
     <div className="flex flex-col h-[100dvh] bg-slate-100">
       <div className="bg-slate-900 text-white p-3 flex justify-between items-center shadow-md z-10">
@@ -312,41 +155,20 @@ export default function ChatPage() {
             ⬅
           </Link>
           <div className="min-w-0">
-            <p className="text-sm md:text-base truncate">チャット受付</p>
-            <p className="text-[10px] text-slate-300 truncate">{title}</p>
+            <p className="text-sm md:text-base truncate">匿名チャット</p>
+            <p className="text-[10px] text-slate-300 truncate">履歴を残す場合はログイン推奨</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {profile?.kind === 'anonymous' ? (
-            <button
-              type="button"
-              onClick={switchAccount}
-              className="bg-blue-600 text-[10px] px-3 py-2 rounded-full font-bold"
-            >
-              電話番号で紐付け
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={switchAccount}
-              className="bg-slate-700 text-[10px] px-3 py-2 rounded-full font-bold"
-            >
-              切替
-            </button>
-          )}
-          <a
-            href="tel:05017459665"
-            className="bg-pink-600 text-xs px-3 py-2 rounded-full font-bold shadow-lg hover:bg-pink-500"
-          >
-            電話
-          </a>
-        </div>
+        <Link
+          href="/customer/login"
+          className="bg-pink-600 text-[10px] px-3 py-2 rounded-full font-bold shrink-0"
+        >
+          ログイン
+        </Link>
       </div>
 
       <div className="bg-yellow-50 p-2 text-[10px] text-center text-slate-600 border-b border-yellow-100">
-        {profile?.kind === 'identified'
-          ? '※電話番号に紐づく履歴を表示しています。別端末からも同じ番号で再開できます。'
-          : '※匿名で利用中です。後から電話番号を紐付けると履歴を残せます。'}
+        ※匿名チャットです。端末を変えると履歴は引き継がれません。
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-24">

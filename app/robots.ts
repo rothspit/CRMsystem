@@ -5,7 +5,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/admin', '/api', '/login', '/tiara', '/mypage'],
+      disallow: ['/admin', '/api', '/login', '/tiara', '/mypage', '/customer'],
     },
     sitemap: 'https://idolgakuen.jp/sitemap.xml',
   }

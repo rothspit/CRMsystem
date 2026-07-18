@@ -27,7 +27,7 @@ export default function HomeContentPage() {
             <Link href="/recruit" className="bg-yellow-500 text-slate-900 text-[10px] font-black px-2 py-2 rounded shadow hover:bg-yellow-400">
               求人
             </Link>
-            <Link href="/login" className="bg-slate-700 text-white text-[10px] font-bold px-3 py-2 rounded-full shadow hover:bg-slate-600">
+            <Link href="/customer/login" className="bg-slate-700 text-white text-[10px] font-bold px-3 py-2 rounded-full shadow hover:bg-slate-600">
               ログイン
             </Link>
           </div>
