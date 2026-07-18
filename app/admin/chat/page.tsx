@@ -186,9 +186,14 @@ export default function AdminChatPage() {
             匿名と顧客は別スレッド（統合なし）
           </p>
         </div>
-        <Link href="/admin" className="text-xs text-pink-400 hover:text-pink-300 shrink-0">
-          管理トップへ
-        </Link>
+        <div className="flex gap-3 text-xs shrink-0">
+          <Link href="/admin/members" className="text-pink-400 hover:text-pink-300">
+            会員ランク
+          </Link>
+          <Link href="/admin" className="text-slate-400 hover:text-slate-200">
+            管理トップ
+          </Link>
+        </div>
       </header>
 
       {error && (

@@ -62,3 +62,15 @@ export function publicCustomer(customer: {
     created_at: customer.created_at,
   }
 }
+
+export function publicCustomerSafe(customer: {
+  phone: string
+  name?: string
+  created_at: string
+  updated_at?: string
+}) {
+  return {
+    ...publicCustomer(customer),
+    updated_at: customer.updated_at || customer.created_at,
+  }
+}

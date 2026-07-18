@@ -27,6 +27,12 @@ export function AdminCrmRedirect() {
         >
           顧客チャット管理
         </Link>
+        <Link
+          href="/admin/members"
+          className="inline-block w-full py-3 rounded-xl font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 transition"
+        >
+          会員ランク管理
+        </Link>
         <Link href="/" className="inline-block text-xs text-slate-500 hover:text-slate-300">
           サイトトップへ
         </Link>

@@ -106,8 +106,12 @@ function resolveRewrite(
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
-  // --- /admin/* およびチャット管理 API → Basic認証 ---
-  if (pathname.startsWith('/admin') || pathname.startsWith('/api/chat/admin')) {
+  // --- /admin/* および管理 API → Basic認証 ---
+  if (
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/api/chat/admin') ||
+    pathname.startsWith('/api/admin/')
+  ) {
     const authResponse = handleAdminAuth(req)
     if (authResponse) return authResponse
   }

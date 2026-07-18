@@ -136,6 +136,15 @@ export async function listMessages(sessionId: string): Promise<ChatMessage[]> {
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
 }
 
+/** Count customer-sent messages on the identified thread for a phone. */
+export async function countCustomerChatMessages(phoneRaw: string): Promise<number> {
+  const phone = normalizePhone(phoneRaw)
+  if (!isValidPhone(phone)) return 0
+  const sessionId = customerSessionId(phone)
+  const store = await readStore()
+  return store.messages.filter((m) => m.session_id === sessionId && m.sender === 'user').length
+}
+
 export async function addMessage(input: {
   sessionId: string
   content: string
