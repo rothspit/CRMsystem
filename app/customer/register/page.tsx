@@ -24,19 +24,11 @@ export default function CustomerRegisterPage() {
 
     setLoading(true)
     try {
-      const fromSessionId =
-        typeof window !== 'undefined' ? localStorage.getItem('chat_session_id') || undefined : undefined
       const res = await fetch('/api/customer/auth/register', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone,
-          password,
-          name,
-          fromSessionId:
-            fromSessionId && !fromSessionId.startsWith('c_') ? fromSessionId : undefined,
-        }),
+        body: JSON.stringify({ phone, password, name }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -68,7 +60,7 @@ export default function CustomerRegisterPage() {
           <div>
             <h2 className="text-xl font-black">アカウント作成</h2>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              電話番号は予約時と同じ番号推奨です。パスワードは第三者に知られないものを設定してください。
+              電話番号は予約時と同じ番号推奨です。匿名チャットの履歴は引き継がれず、新しい専用チャットから始まります。
             </p>
           </div>
 

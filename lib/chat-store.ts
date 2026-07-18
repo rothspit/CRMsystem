@@ -18,12 +18,14 @@ export type ChatSession = {
   last_message: string
   last_sender: ChatSender
   unread_for_staff: number
-  /** anonymous | identified */
+  /** anonymous | identified — never converted by merge */
   kind: 'anonymous' | 'identified'
+  /**
+   * For identified: the owning customer phone (matches c_{phone}).
+   * For anonymous: staff-only memo label. Never moves messages into another thread.
+   */
   phone?: string
   customer_name?: string
-  /** optional 4-digit access code for identified threads */
-  pin?: string
   notes?: string
 }
 
@@ -57,8 +59,8 @@ function emptyStore(): ChatStoreFile {
 
 function normalizeSession(raw: Partial<ChatSession> & { session_id: string }): ChatSession {
   const phone = raw.phone ? normalizePhone(raw.phone) : undefined
-  const kind =
-    raw.kind === 'identified' || (phone && raw.session_id === customerSessionId(phone))
+  const kind: ChatSession['kind'] =
+    raw.kind === 'identified' || raw.session_id.startsWith('c_')
       ? 'identified'
       : 'anonymous'
 
@@ -72,7 +74,6 @@ function normalizeSession(raw: Partial<ChatSession> & { session_id: string }): C
     kind,
     phone: phone || undefined,
     customer_name: raw.customer_name?.trim() || undefined,
-    pin: raw.pin?.replace(/[^0-9]/g, '').slice(0, 4) || undefined,
     notes: raw.notes?.trim() || undefined,
   }
 }
@@ -94,7 +95,9 @@ async function readStore(): Promise<ChatStoreFile> {
     const sessions: Record<string, ChatSession> = {}
     if (parsed.sessions && typeof parsed.sessions === 'object') {
       for (const [id, session] of Object.entries(parsed.sessions)) {
-        sessions[id] = normalizeSession({ ...session, session_id: id })
+        // Drop legacy pin field if present
+        const { pin: _pin, ...rest } = session as ChatSession & { pin?: string }
+        sessions[id] = normalizeSession({ ...rest, session_id: id })
       }
     }
     return {
@@ -117,9 +120,8 @@ function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
 }
 
-function publicSession(session: ChatSession): Omit<ChatSession, 'pin'> & { has_pin: boolean } {
-  const { pin, ...rest } = session
-  return { ...rest, has_pin: Boolean(pin) }
+function publicSession(session: ChatSession) {
+  return { ...session, has_pin: false }
 }
 
 export async function getSession(sessionId: string): Promise<ChatSession | null> {
@@ -215,134 +217,34 @@ export async function markSessionRead(sessionId: string): Promise<void> {
 }
 
 /**
- * Bind a chat thread to a customer phone number.
- * Merges an anonymous session into the customer thread when provided.
+ * Update staff-facing labels only.
+ * NEVER moves messages or changes session_id (prevents accidental thread merges).
  */
-export async function identifyCustomer(input: {
-  phone: string
-  customerName?: string
-  pin?: string
-  fromSessionId?: string
-}): Promise<{ session: ReturnType<typeof publicSession>; merged: boolean }> {
-  const phone = normalizePhone(input.phone)
-  if (!isValidPhone(phone)) throw new Error('invalid_phone')
-
-  const pin = input.pin?.replace(/[^0-9]/g, '').slice(0, 4) || ''
-  if (input.pin && pin.length !== 4) throw new Error('invalid_pin')
-
-  const store = await readStore()
-  const sessionId = customerSessionId(phone)
-  const now = new Date().toISOString()
-  let existing = store.sessions[sessionId]
-  let merged = false
-
-  if (existing?.pin && pin && existing.pin !== pin) {
-    throw new Error('pin_mismatch')
-  }
-  if (existing?.pin && !pin) {
-    throw new Error('pin_required')
-  }
-
-  if (!existing) {
-    existing = normalizeSession({
-      session_id: sessionId,
-      created_at: now,
-      updated_at: now,
-      last_message: '',
-      last_sender: 'user',
-      unread_for_staff: 0,
-      kind: 'identified',
-      phone,
-      customer_name: input.customerName,
-      pin: pin || undefined,
-    })
-  } else {
-    existing = normalizeSession({
-      ...existing,
-      kind: 'identified',
-      phone,
-      customer_name: input.customerName?.trim() || existing.customer_name,
-      pin: existing.pin || pin || undefined,
-      updated_at: now,
-    })
-  }
-
-  const fromId = input.fromSessionId?.trim()
-  if (fromId && fromId !== sessionId && isValidSessionId(fromId) && store.sessions[fromId]) {
-    const from = store.sessions[fromId]
-    if (from.kind === 'anonymous') {
-      for (const msg of store.messages) {
-        if (msg.session_id === fromId) {
-          msg.session_id = sessionId
-          merged = true
-        }
-      }
-      existing.unread_for_staff += from.unread_for_staff || 0
-      if (!existing.last_message && from.last_message) {
-        existing.last_message = from.last_message
-        existing.last_sender = from.last_sender
-      }
-      if (from.updated_at > existing.updated_at) {
-        existing.updated_at = from.updated_at
-        existing.last_message = from.last_message
-        existing.last_sender = from.last_sender
-      }
-      delete store.sessions[fromId]
-    }
-  }
-
-  store.sessions[sessionId] = existing
-  await writeStore(store)
-  return { session: publicSession(existing), merged }
-}
-
 export async function updateSessionCustomer(input: {
   sessionId: string
   phone?: string
   customerName?: string
   notes?: string
-  pin?: string | null
 }): Promise<ReturnType<typeof publicSession>> {
   const store = await readStore()
   const current = store.sessions[input.sessionId]
   if (!current) throw new Error('not_found')
 
-  let sessionId = input.sessionId
-  let session = { ...current }
+  const session = { ...current }
 
   if (input.phone !== undefined) {
     const phone = normalizePhone(input.phone)
     if (phone && !isValidPhone(phone)) throw new Error('invalid_phone')
 
-    if (phone) {
-      const targetId = customerSessionId(phone)
-      if (targetId !== sessionId) {
-        // Move thread onto customer key
-        for (const msg of store.messages) {
-          if (msg.session_id === sessionId) msg.session_id = targetId
-        }
-        const existingTarget = store.sessions[targetId]
-        delete store.sessions[sessionId]
-        sessionId = targetId
-        session = normalizeSession({
-          ...session,
-          ...(existingTarget || {}),
-          session_id: targetId,
-          kind: 'identified',
-          phone,
-          customer_name:
-            input.customerName?.trim() ||
-            session.customer_name ||
-            existingTarget?.customer_name,
-          notes: input.notes ?? session.notes ?? existingTarget?.notes,
-          unread_for_staff:
-            (session.unread_for_staff || 0) + (existingTarget?.unread_for_staff || 0),
-          updated_at: new Date().toISOString(),
-        })
-      } else {
-        session.phone = phone
-        session.kind = 'identified'
+    if (session.kind === 'identified') {
+      // Identified thread phone is fixed to c_{phone}; reject changes that would retarget
+      if (phone && customerSessionId(phone) !== session.session_id) {
+        throw new Error('phone_locked')
       }
+      session.phone = phone || session.phone
+    } else {
+      // Anonymous: phone is a staff memo only — does not convert or merge threads
+      session.phone = phone || undefined
     }
   }
 
@@ -352,20 +254,17 @@ export async function updateSessionCustomer(input: {
   if (input.notes !== undefined) {
     session.notes = input.notes.trim() || undefined
   }
-  if (input.pin !== undefined) {
-    if (input.pin === null || input.pin === '') {
-      session.pin = undefined
-    } else {
-      const pin = String(input.pin).replace(/[^0-9]/g, '').slice(0, 4)
-      if (pin.length !== 4) throw new Error('invalid_pin')
-      session.pin = pin
-    }
+
+  const normalized = normalizeSession({ ...session, session_id: input.sessionId })
+  // Preserve original kind — never upgrade anonymous → identified via label edits
+  normalized.kind = current.kind
+  if (current.kind === 'anonymous' && !current.session_id.startsWith('c_')) {
+    normalized.kind = 'anonymous'
   }
 
-  session = normalizeSession({ ...session, session_id: sessionId })
-  store.sessions[sessionId] = session
+  store.sessions[input.sessionId] = normalized
   await writeStore(store)
-  return publicSession(session)
+  return publicSession(normalized)
 }
 
 export async function ensureCustomerSession(input: {

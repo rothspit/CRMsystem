@@ -119,7 +119,7 @@ export default function ChatPage() {
             <div className="bg-white rounded-2xl shadow p-5 space-y-2">
               <h1 className="text-lg font-black text-slate-800">ご利用方法を選んでください</h1>
               <p className="text-xs text-slate-500 leading-relaxed">
-                継続的なやり取りはログイン顧客ページが安全です。匿名は簡単な質問向けです。
+                匿名チャットと顧客チャットは完全に別物です（履歴の統合はしません）。継続やり取りはログインをご利用ください。
               </p>
             </div>
             <Link
@@ -168,7 +168,7 @@ export default function ChatPage() {
       </div>
 
       <div className="bg-yellow-50 p-2 text-[10px] text-center text-slate-600 border-b border-yellow-100">
-        ※匿名チャットです。端末を変えると履歴は引き継がれません。
+        ※匿名チャットです。ログイン後の顧客チャットとは混ざりません。端末を変えると履歴は消えます。
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-24">

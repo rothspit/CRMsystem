@@ -54,13 +54,7 @@ export async function GET(request: NextRequest) {
     await markSessionRead(sessionId)
     return NextResponse.json({
       messages,
-      session: session
-        ? {
-            ...session,
-            pin: undefined,
-            has_pin: Boolean(session.pin),
-          }
-        : null,
+      session,
     })
   }
 
@@ -121,12 +115,6 @@ export async function PATCH(request: NextRequest) {
       phone: typeof body.phone === 'string' ? body.phone : undefined,
       customerName: typeof body.customerName === 'string' ? body.customerName : undefined,
       notes: typeof body.notes === 'string' ? body.notes : undefined,
-      pin:
-        body.pin === null
-          ? null
-          : typeof body.pin === 'string'
-            ? body.pin
-            : undefined,
     })
 
     return NextResponse.json({ success: true, session, sessionId: session.session_id })
@@ -138,8 +126,14 @@ export async function PATCH(request: NextRequest) {
     if (msg === 'invalid_phone') {
       return NextResponse.json({ error: '電話番号を正しく入力してください' }, { status: 400 })
     }
-    if (msg === 'invalid_pin') {
-      return NextResponse.json({ error: '暗証番号は4桁の数字です' }, { status: 400 })
+    if (msg === 'phone_locked') {
+      return NextResponse.json(
+        {
+          error:
+            '顧客チャットの電話番号は変更できません（誤マージ防止）。別番号は別スレッドで対応してください',
+        },
+        { status: 409 },
+      )
     }
     console.error('[chat/admin PATCH]', error)
     return NextResponse.json({ error: '更新に失敗しました' }, { status: 500 })

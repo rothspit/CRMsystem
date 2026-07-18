@@ -182,7 +182,9 @@ export default function AdminChatPage() {
       <header className="border-b border-slate-800 px-4 py-3 flex items-center justify-between gap-3">
         <div>
           <h1 className="font-bold text-lg">顧客チャット管理</h1>
-          <p className="text-xs text-slate-400">電話番号紐付け / 匿名の両方を管理</p>
+          <p className="text-xs text-slate-400">
+            匿名と顧客は別スレッド（統合なし）
+          </p>
         </div>
         <Link href="/admin" className="text-xs text-pink-400 hover:text-pink-300 shrink-0">
           管理トップへ
@@ -278,12 +280,18 @@ export default function AdminChatPage() {
             <>
               <div className="border-b border-slate-800 p-3 space-y-2">
                 <p className="text-sm font-bold">{selectedLabel}</p>
+                <p className="text-[10px] text-amber-300/90">
+                  {selected?.kind === 'anonymous'
+                    ? '匿名スレッドの電話・名前は社内メモのみ。顧客チャットへ統合されません。'
+                    : '顧客スレッドの電話番号は固定です（誤マージ防止）。'}
+                </p>
                 <div className="grid md:grid-cols-3 gap-2">
                   <input
                     value={editPhone}
                     onChange={(e) => setEditPhone(e.target.value)}
-                    placeholder="電話番号"
-                    className="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs"
+                    placeholder={selected?.kind === 'anonymous' ? '電話メモ（統合なし）' : '電話番号（固定）'}
+                    disabled={selected?.kind === 'identified'}
+                    className="rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs disabled:opacity-50"
                   />
                   <input
                     value={editName}
@@ -296,13 +304,13 @@ export default function AdminChatPage() {
                     onClick={() => void saveCustomer()}
                     className="rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold"
                   >
-                    顧客情報を保存
+                    メモを保存
                   </button>
                 </div>
                 <textarea
                   value={editNotes}
                   onChange={(e) => setEditNotes(e.target.value)}
-                  placeholder="社内メモ（顧客には見えません）"
+                  placeholder="社内メモ（顧客には見えません／スレッド統合なし）"
                   rows={2}
                   className="w-full rounded-lg bg-slate-900 border border-slate-700 px-3 py-2 text-xs"
                 />

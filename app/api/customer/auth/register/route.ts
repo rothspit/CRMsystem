@@ -3,7 +3,7 @@ import { publicCustomer } from '@/lib/customer-auth'
 import { registerCustomer } from '@/lib/customer-store'
 import { setCustomerSessionCookie } from '@/lib/customer-session-cookie'
 import { clientIp, rateLimit } from '@/lib/rate-limit'
-import { ensureCustomerSession, identifyCustomer, isValidSessionId } from '@/lib/chat-store'
+import { ensureCustomerSession } from '@/lib/chat-store'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -22,27 +22,14 @@ export async function POST(request: NextRequest) {
     const phone = typeof body.phone === 'string' ? body.phone : ''
     const password = typeof body.password === 'string' ? body.password : ''
     const name = typeof body.name === 'string' ? body.name : undefined
-    const fromSessionId =
-      typeof body.fromSessionId === 'string' &&
-      isValidSessionId(body.fromSessionId) &&
-      !body.fromSessionId.startsWith('c_')
-        ? body.fromSessionId
-        : undefined
 
     const { customer, token } = await registerCustomer({ phone, password, name })
 
-    // Prepare chat thread bound to this customer (optionally merge anonymous history)
+    // Fresh customer thread only — never merge anonymous history
     await ensureCustomerSession({
       phone: customer.phone,
       customerName: customer.name,
     })
-    if (fromSessionId) {
-      await identifyCustomer({
-        phone: customer.phone,
-        customerName: customer.name,
-        fromSessionId,
-      }).catch(() => undefined)
-    }
 
     const res = NextResponse.json({
       success: true,
@@ -62,8 +49,6 @@ export async function POST(request: NextRequest) {
       )
     }
     if (msg === 'phone_taken') {
-      // Avoid confirming exact account existence wording that helps attackers much;
-      // still actionable for the real user.
       return NextResponse.json(
         { error: 'この電話番号は登録済みです。ログインしてください' },
         { status: 409 },

@@ -4,14 +4,13 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 /**
- * Public phone+PIN identify was removed for security.
- * Customer-bound chat requires /customer login (HttpOnly session).
- * Anonymous → customer history merge happens on /api/customer/auth/register.
+ * Disabled: anonymous ↔ customer merge is intentionally unsupported.
+ * Customer chat requires /customer login. Anonymous chat stays isolated forever.
  */
 export async function POST() {
   return NextResponse.json(
     {
-      error: '顧客チャットはログインが必要です',
+      error: 'チャットの統合は行いません。顧客チャットはログイン後の専用ページをご利用ください',
       loginUrl: '/customer/login',
     },
     { status: 410 },
