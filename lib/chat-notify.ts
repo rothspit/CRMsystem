@@ -7,6 +7,8 @@ import nodemailer from 'nodemailer'
 export async function notifyStaffNewChatMessage(input: {
   message: string
   sessionId: string
+  phone?: string
+  customerName?: string
 }): Promise<void> {
   const host = process.env.CHAT_SMTP_HOST
   const user = process.env.CHAT_SMTP_USER
@@ -23,6 +25,8 @@ export async function notifyStaffNewChatMessage(input: {
   const adminUrl =
     process.env.CHAT_ADMIN_URL || 'https://idolgakuen.jp/admin/chat'
 
+  const who = [input.customerName, input.phone].filter(Boolean).join(' / ') || '匿名'
+
   const transporter = nodemailer.createTransport({
     host,
     port,
@@ -33,9 +37,11 @@ export async function notifyStaffNewChatMessage(input: {
   await transporter.sendMail({
     from,
     to,
-    subject: '【チャット着信】お客様からメッセージが届きました',
+    subject: `【チャット着信】${who}`,
     text: [
       'ウェブサイトから新しいチャットメッセージが届きました。',
+      '',
+      `顧客: ${who}`,
       '',
       '--------------------------------------------------',
       '【メッセージ内容】',

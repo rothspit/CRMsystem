@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { addMessage, listMessages } from '@/lib/chat-store'
+import { addMessage, getSession, isValidSessionId, listMessages } from '@/lib/chat-store'
 import { notifyStaffNewChatMessage } from '@/lib/chat-notify'
 
 export const runtime = 'nodejs'
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 function cleanSessionId(raw: string | null): string | null {
   if (!raw) return null
   const id = raw.trim()
-  if (!/^[a-zA-Z0-9_-]{8,80}$/.test(id)) return null
+  if (!isValidSessionId(id)) return null
   return id
 }
 
@@ -18,8 +18,23 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'sessionId required' }, { status: 400 })
   }
 
-  const messages = await listMessages(sessionId)
-  return NextResponse.json({ messages })
+  const [messages, session] = await Promise.all([
+    listMessages(sessionId),
+    getSession(sessionId),
+  ])
+
+  return NextResponse.json({
+    messages,
+    session: session
+      ? {
+          session_id: session.session_id,
+          kind: session.kind,
+          phone: session.phone,
+          customer_name: session.customer_name,
+          has_pin: Boolean(session.pin),
+        }
+      : null,
+  })
 }
 
 export async function POST(request: NextRequest) {
@@ -33,17 +48,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'sessionId required' }, { status: 400 })
     }
 
-    // Public endpoint: customers can only post as user
     if (sender !== 'user') {
       return NextResponse.json({ error: 'forbidden' }, { status: 403 })
     }
 
     const message = await addMessage({ sessionId, content, sender: 'user' })
+    const session = await getSession(sessionId)
 
-    // Fire-and-forget notification
     void notifyStaffNewChatMessage({
       message: message.content,
       sessionId,
+      phone: session?.phone,
+      customerName: session?.customer_name,
     }).catch((err) => console.error('[chat/notify]', err))
 
     return NextResponse.json({ success: true, message })

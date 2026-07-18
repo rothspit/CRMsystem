@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import {
   addMessage,
+  ensureCustomerSession,
+  getSession,
+  isValidSessionId,
   listMessages,
   listSessions,
   markSessionRead,
+  updateSessionCustomer,
 } from '@/lib/chat-store'
 
 export const runtime = 'nodejs'
@@ -37,13 +41,30 @@ export async function GET(request: NextRequest) {
   if (!isAuthorized(request)) return unauthorized()
 
   const sessionId = request.nextUrl.searchParams.get('sessionId')?.trim()
+  const q = request.nextUrl.searchParams.get('q') || undefined
+
   if (sessionId) {
-    const messages = await listMessages(sessionId)
+    if (!isValidSessionId(sessionId)) {
+      return NextResponse.json({ error: 'sessionId invalid' }, { status: 400 })
+    }
+    const [messages, session] = await Promise.all([
+      listMessages(sessionId),
+      getSession(sessionId),
+    ])
     await markSessionRead(sessionId)
-    return NextResponse.json({ messages })
+    return NextResponse.json({
+      messages,
+      session: session
+        ? {
+            ...session,
+            pin: undefined,
+            has_pin: Boolean(session.pin),
+          }
+        : null,
+    })
   }
 
-  const sessions = await listSessions()
+  const sessions = await listSessions(q)
   return NextResponse.json({ sessions })
 }
 
@@ -52,10 +73,20 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json()
+    const action = typeof body.action === 'string' ? body.action : 'message'
+
+    if (action === 'open_customer') {
+      const session = await ensureCustomerSession({
+        phone: typeof body.phone === 'string' ? body.phone : '',
+        customerName: typeof body.customerName === 'string' ? body.customerName : undefined,
+      })
+      return NextResponse.json({ success: true, session, sessionId: session.session_id })
+    }
+
     const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : ''
     const content = typeof body.content === 'string' ? body.content : ''
 
-    if (!/^[a-zA-Z0-9_-]{8,80}$/.test(sessionId)) {
+    if (!isValidSessionId(sessionId)) {
       return NextResponse.json({ error: 'sessionId invalid' }, { status: 400 })
     }
 
@@ -67,7 +98,50 @@ export async function POST(request: NextRequest) {
     if (msg === 'empty_message') {
       return NextResponse.json({ error: 'メッセージを入力してください' }, { status: 400 })
     }
+    if (msg === 'invalid_phone') {
+      return NextResponse.json({ error: '電話番号を正しく入力してください' }, { status: 400 })
+    }
     console.error('[chat/admin]', error)
     return NextResponse.json({ error: '送信に失敗しました' }, { status: 500 })
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  if (!isAuthorized(request)) return unauthorized()
+
+  try {
+    const body = await request.json()
+    const sessionId = typeof body.sessionId === 'string' ? body.sessionId.trim() : ''
+    if (!isValidSessionId(sessionId)) {
+      return NextResponse.json({ error: 'sessionId invalid' }, { status: 400 })
+    }
+
+    const session = await updateSessionCustomer({
+      sessionId,
+      phone: typeof body.phone === 'string' ? body.phone : undefined,
+      customerName: typeof body.customerName === 'string' ? body.customerName : undefined,
+      notes: typeof body.notes === 'string' ? body.notes : undefined,
+      pin:
+        body.pin === null
+          ? null
+          : typeof body.pin === 'string'
+            ? body.pin
+            : undefined,
+    })
+
+    return NextResponse.json({ success: true, session, sessionId: session.session_id })
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : 'failed'
+    if (msg === 'not_found') {
+      return NextResponse.json({ error: 'セッションが見つかりません' }, { status: 404 })
+    }
+    if (msg === 'invalid_phone') {
+      return NextResponse.json({ error: '電話番号を正しく入力してください' }, { status: 400 })
+    }
+    if (msg === 'invalid_pin') {
+      return NextResponse.json({ error: '暗証番号は4桁の数字です' }, { status: 400 })
+    }
+    console.error('[chat/admin PATCH]', error)
+    return NextResponse.json({ error: '更新に失敗しました' }, { status: 500 })
   }
 }
