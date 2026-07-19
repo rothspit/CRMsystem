@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createCrmBooking } from '@/lib/crm-booking'
+import { recordMemberBooking } from '@/lib/member-bookings'
 
 const STORE_ID = parseInt(process.env.CRM_IDOL_STORE_ID || process.env.NEXT_PUBLIC_IDOL_STORE_ID || '2', 10)
 
@@ -46,6 +47,19 @@ export async function POST(request: NextRequest) {
       placeDetail: '詳細は確認後ご案内',
       notes: 'idolgakuen.jp /api/bookings',
     })
+
+    await recordMemberBooking({
+      orderId: result.orderId,
+      orderNumber: result.orderNumber,
+      phone: data.phone,
+      castName: data.cast.name,
+      courseName: data.course.name,
+      courseMinutes,
+      coursePrice: data.course.price,
+      startTime: data.startTime,
+      status: 'pending',
+      source: 'bookings',
+    }).catch((err) => console.error('[member-bookings]', err))
 
     return NextResponse.json({
       success: true,
