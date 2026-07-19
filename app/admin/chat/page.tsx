@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useVisibleInterval } from '@/lib/use-visible-interval'
 
 type ChatSession = {
   session_id: string
@@ -91,17 +92,21 @@ export default function AdminChatPage() {
   }
 
   useEffect(() => {
-    loadSessions()
-    const timer = setInterval(loadSessions, 5000)
-    return () => clearInterval(timer)
+    void loadSessions()
   }, [query])
+
+  useVisibleInterval(() => {
+    void loadSessions()
+  }, 12_000, true)
 
   useEffect(() => {
     if (!selectedId) return
-    loadMessages(selectedId)
-    const timer = setInterval(() => loadMessages(selectedId), 3000)
-    return () => clearInterval(timer)
+    void loadMessages(selectedId)
   }, [selectedId])
+
+  useVisibleInterval(() => {
+    if (selectedId) void loadMessages(selectedId)
+  }, 8_000, Boolean(selectedId))
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })

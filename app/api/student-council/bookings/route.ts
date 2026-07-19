@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createCrmBooking, fetchCrmBookingStatus } from '@/lib/crm-booking'
+import { recordMemberBooking } from '@/lib/member-bookings'
 
 const STORE_ID = parseInt(process.env.CRM_IDOL_STORE_ID || process.env.NEXT_PUBLIC_IDOL_STORE_ID || '2', 10)
 
@@ -38,13 +39,16 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: '必須項目が不足しています' }, { status: 400 })
     }
 
+    const courseName = course?.name || `${courseMinutes}分`
+    const coursePrice = course?.price || 0
+
     const result = await createCrmBooking({
       storeId: STORE_ID,
       castName,
       castId,
       courseMinutes,
-      courseName: course?.name || `${courseMinutes}分`,
-      coursePrice: course?.price || 0,
+      courseName,
+      coursePrice,
       startTime: data.startTime,
       phone,
       usePoints: data.usePoints,
@@ -52,6 +56,19 @@ export async function POST(request: NextRequest) {
       placeDetail: '詳細は確認後ご案内',
       notes: 'idolgakuen.jp 学級委員長',
     })
+
+    await recordMemberBooking({
+      orderId: result.orderId,
+      orderNumber: result.orderNumber,
+      phone,
+      castName,
+      courseName,
+      courseMinutes,
+      coursePrice,
+      startTime: data.startTime,
+      status: result.status,
+      source: 'student-council',
+    }).catch((err) => console.error('[member-bookings]', err))
 
     return NextResponse.json({
       success: true,

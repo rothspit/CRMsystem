@@ -1,7 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useVisibleInterval } from '@/lib/use-visible-interval'
 
 type ChatMessage = {
   id?: string
@@ -36,26 +37,25 @@ export default function ChatPage() {
     }
   }, [])
 
-  useEffect(() => {
-    if (mode !== 'chat' || !sessionId) return
-
-    const fetchMessages = async () => {
-      try {
-        const res = await fetch(`/api/chat/messages?sessionId=${encodeURIComponent(sessionId)}`, {
-          cache: 'no-store',
-        })
-        if (!res.ok) return
-        const data = await res.json()
-        if (Array.isArray(data.messages)) setMessages(data.messages)
-      } catch {
-        // ignore transient errors
-      }
+  const fetchMessages = useCallback(async () => {
+    if (!sessionId) return
+    try {
+      const res = await fetch(`/api/chat/messages?sessionId=${encodeURIComponent(sessionId)}`, {
+        cache: 'no-store',
+      })
+      if (!res.ok) return
+      const data = await res.json()
+      if (Array.isArray(data.messages)) setMessages(data.messages)
+    } catch {
+      // ignore transient errors
     }
+  }, [sessionId])
 
-    fetchMessages()
-    const timer = setInterval(fetchMessages, 3000)
-    return () => clearInterval(timer)
-  }, [mode, sessionId])
+  useEffect(() => {
+    if (mode === 'chat' && sessionId) void fetchMessages()
+  }, [mode, sessionId, fetchMessages])
+
+  useVisibleInterval(fetchMessages, 10_000, mode === 'chat' && Boolean(sessionId))
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })

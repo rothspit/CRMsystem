@@ -37,6 +37,10 @@ type ChatStoreFile = {
 const DATA_DIR = path.join(process.cwd(), 'data')
 const STORE_PATH = path.join(DATA_DIR, 'chat-store.json')
 
+/** Short in-memory cache to absorb chat polling bursts */
+const READ_CACHE_MS = 1500
+let storeCache: { at: number; data: ChatStoreFile } | null = null
+
 export function normalizePhone(raw: string): string {
   return raw.replace(/[^0-9]/g, '')
 }
@@ -88,6 +92,10 @@ async function ensureStore(): Promise<void> {
 }
 
 async function readStore(): Promise<ChatStoreFile> {
+  if (storeCache && Date.now() - storeCache.at < READ_CACHE_MS) {
+    return storeCache.data
+  }
+
   await ensureStore()
   try {
     const raw = await fs.readFile(STORE_PATH, 'utf8')
@@ -100,12 +108,16 @@ async function readStore(): Promise<ChatStoreFile> {
         sessions[id] = normalizeSession({ ...rest, session_id: id })
       }
     }
-    return {
+    const data = {
       messages: Array.isArray(parsed.messages) ? parsed.messages : [],
       sessions,
     }
+    storeCache = { at: Date.now(), data }
+    return data
   } catch {
-    return emptyStore()
+    const data = emptyStore()
+    storeCache = { at: Date.now(), data }
+    return data
   }
 }
 
@@ -114,6 +126,7 @@ async function writeStore(store: ChatStoreFile): Promise<void> {
   const tmp = `${STORE_PATH}.${process.pid}.tmp`
   await fs.writeFile(tmp, JSON.stringify(store, null, 2), 'utf8')
   await fs.rename(tmp, STORE_PATH)
+  storeCache = { at: Date.now(), data: store }
 }
 
 function newId(): string {

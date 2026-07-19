@@ -30,14 +30,29 @@ export async function GET(request: NextRequest) {
     customerName: customer.name,
   })
   const messages = await listMessages(sessionId)
+  const etag = `"${sessionId}:${messages.length}:${messages[messages.length - 1]?.id || 'empty'}"`
+  if (request.headers.get('if-none-match') === etag) {
+    return new NextResponse(null, {
+      status: 304,
+      headers: { ETag: etag, 'Cache-Control': 'private, no-cache' },
+    })
+  }
 
-  return NextResponse.json({
-    messages,
-    customer: {
-      phone: customer.phone,
-      name: customer.name || '',
+  return NextResponse.json(
+    {
+      messages,
+      customer: {
+        phone: customer.phone,
+        name: customer.name || '',
+      },
     },
-  })
+    {
+      headers: {
+        ETag: etag,
+        'Cache-Control': 'private, no-cache',
+      },
+    },
+  )
 }
 
 export async function POST(request: NextRequest) {

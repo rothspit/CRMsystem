@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createCrmBooking, fetchCrmBookingStatus } from '@/lib/crm-booking'
+import { createCrmBooking } from '@/lib/crm-booking'
+import { recordMemberBooking } from '@/lib/member-bookings'
 
 const STORE_ID = parseInt(process.env.CRM_TIARA_STORE_ID || '8', 10)
 
@@ -43,6 +44,19 @@ export async function POST(request: NextRequest) {
       usePoints: data.usePoints,
       notes: 'idolgakuen.jp/tiara',
     })
+
+    await recordMemberBooking({
+      orderId: result.orderId,
+      orderNumber: result.orderNumber,
+      phone: data.phone,
+      castName: data.therapist.name,
+      courseName: data.course.name,
+      courseMinutes,
+      coursePrice: data.course.price,
+      startTime: data.startTime,
+      status: result.status || 'pending',
+      source: 'tiara',
+    }).catch((err) => console.error('[member-bookings]', err))
 
     return NextResponse.json({
       success: true,

@@ -1,8 +1,9 @@
 'use client'
 
-import { FormEvent, useEffect, useRef, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { useVisibleInterval } from '@/lib/use-visible-interval'
 
 type Customer = {
   phone: string
@@ -31,41 +32,83 @@ type RankInfo = {
   casts: { cast_name: string; count: number }[]
 }
 
+type BookingRow = {
+  order_id: number
+  order_number: string
+  cast_name: string
+  course_name: string
+  course_minutes: number
+  start_time: string
+  status: string
+  status_label: string
+  created_at: string
+}
+
+function statusTone(status: string): string {
+  const s = status.toLowerCase()
+  if (s === 'confirmed' || s === 'approved') return 'bg-emerald-100 text-emerald-800'
+  if (s === 'pending' || s === 'waiting') return 'bg-amber-100 text-amber-800'
+  if (s === 'rejected' || s === 'declined') return 'bg-rose-100 text-rose-800'
+  if (s === 'cancelled' || s === 'canceled') return 'bg-slate-200 text-slate-600'
+  if (s === 'completed' || s === 'done') return 'bg-blue-100 text-blue-800'
+  return 'bg-slate-100 text-slate-700'
+}
+
 export default function CustomerPortalPage() {
   const router = useRouter()
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [rank, setRank] = useState<RankInfo | null>(null)
+  const [bookings, setBookings] = useState<BookingRow[]>([])
   const [inputText, setInputText] = useState('')
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const endRef = useRef<HTMLDivElement>(null)
+  const etagRef = useRef<string | null>(null)
 
-  const loadRank = async () => {
+  const loadRank = useCallback(async () => {
     const res = await fetch('/api/customer/rank', {
       cache: 'no-store',
       credentials: 'same-origin',
     })
     if (!res.ok) return
-    const data = await res.json()
-    setRank(data)
-  }
+    setRank(await res.json())
+  }, [])
 
-  const loadChat = async () => {
+  const loadBookings = useCallback(async () => {
+    const res = await fetch('/api/customer/bookings', {
+      cache: 'no-store',
+      credentials: 'same-origin',
+    })
+    if (!res.ok) return
+    const data = await res.json()
+    setBookings(data.bookings || [])
+  }, [])
+
+  const loadChat = useCallback(async () => {
+    const headers: HeadersInit = {}
+    if (etagRef.current) headers['If-None-Match'] = etagRef.current
+
     const res = await fetch('/api/customer/chat', {
       cache: 'no-store',
       credentials: 'same-origin',
+      headers,
     })
     if (res.status === 401) {
       router.replace('/customer/login')
       return false
     }
+    if (res.status === 304) return true
     if (!res.ok) return true
+
+    const nextEtag = res.headers.get('ETag')
+    if (nextEtag) etagRef.current = nextEtag
+
     const data = await res.json()
     setMessages(data.messages || [])
     if (data.customer) setCustomer(data.customer)
     return true
-  }
+  }, [router])
 
   useEffect(() => {
     let cancelled = false
@@ -78,7 +121,7 @@ export default function CustomerPortalPage() {
       const data = await me.json()
       if (cancelled) return
       setCustomer(data.customer)
-      await Promise.all([loadChat(), loadRank()])
+      await Promise.all([loadChat(), loadRank(), loadBookings()])
       if (!cancelled) setLoading(false)
     })().catch(() => {
       router.replace('/customer/login')
@@ -86,16 +129,22 @@ export default function CustomerPortalPage() {
     return () => {
       cancelled = true
     }
-  }, [router])
+  }, [router, loadChat, loadRank, loadBookings])
 
-  useEffect(() => {
-    if (!customer) return
-    const timer = setInterval(() => {
-      void loadChat()
-      void loadRank()
-    }, 5000)
-    return () => clearInterval(timer)
-  }, [customer])
+  // Chat: 10s while tab visible (was 3–5s)
+  useVisibleInterval(() => {
+    void loadChat()
+  }, 10_000, Boolean(customer))
+
+  // Bookings: 20s while visible
+  useVisibleInterval(() => {
+    void loadBookings()
+  }, 20_000, Boolean(customer))
+
+  // Rank: 60s while visible
+  useVisibleInterval(() => {
+    void loadRank()
+  }, 60_000, Boolean(customer))
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -138,6 +187,7 @@ export default function CustomerPortalPage() {
         setMessages((prev) => prev.filter((m) => m !== optimistic))
         setInputText(content)
       } else {
+        etagRef.current = null
         await Promise.all([loadChat(), loadRank()])
       }
     } catch {
@@ -158,6 +208,10 @@ export default function CustomerPortalPage() {
   }
 
   const title = customer.name ? `${customer.name} さん` : 'お客様'
+  const activeBookings = bookings.filter((b) =>
+    ['pending', 'waiting', 'confirmed', 'approved'].includes(b.status.toLowerCase()),
+  )
+  const recentBookings = bookings.slice(0, 5)
 
   return (
     <div className="flex flex-col h-[100dvh] bg-slate-100">
@@ -170,10 +224,10 @@ export default function CustomerPortalPage() {
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <Link
-            href="/funabashi"
-            className="text-[10px] bg-slate-700 px-3 py-2 rounded-full font-bold"
+            href="/student-council"
+            className="text-[10px] bg-pink-600 px-3 py-2 rounded-full font-bold"
           >
-            サイトへ
+            予約する
           </Link>
           <button
             type="button"
@@ -217,20 +271,52 @@ export default function CustomerPortalPage() {
               </div>
             </div>
           )}
-          {rank.casts.length > 0 && (
-            <p className="text-[10px] text-slate-500 mt-2 truncate">
-              よく会う女の子:{' '}
-              {rank.casts
-                .slice(0, 3)
-                .map((c) => `${c.cast_name}(${c.count})`)
-                .join(' / ')}
-            </p>
-          )}
         </div>
       )}
 
+      <section className="bg-white border-b border-slate-200 px-3 py-3">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-xs font-black text-slate-800">ご予約状況</h2>
+          <span className="text-[10px] text-slate-400">
+            {activeBookings.length > 0 ? `進行中 ${activeBookings.length}件` : '進行中なし'}
+          </span>
+        </div>
+        {recentBookings.length === 0 ? (
+          <div className="rounded-xl bg-slate-50 border border-slate-100 px-3 py-3 text-[11px] text-slate-500">
+            まだ表示できる予約がありません。サイトから予約すると、ここに状況が出ます。
+            <Link href="/student-council" className="block mt-2 text-pink-600 font-bold underline">
+              学級委員長から予約する
+            </Link>
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {recentBookings.map((b) => (
+              <li
+                key={b.order_id}
+                className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-800 truncate">{b.cast_name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {b.course_name} / {b.start_time}
+                    </p>
+                    <p className="text-[10px] text-slate-400 mt-0.5">
+                      予約番号 {b.order_number || b.order_id}
+                    </p>
+                  </div>
+                  <span className={`text-[10px] font-bold px-2 py-1 rounded-full shrink-0 ${statusTone(b.status)}`}>
+                    {b.status_label}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <div className="bg-emerald-50 border-b border-emerald-100 px-3 py-2 text-[10px] text-emerald-800 text-center">
-        ログイン中の専用チャットです。この端末を共用する場合は利用後にログアウトしてください。
+        下のチャットでスタッフとやり取りできます（タブを閉じている間は通信しません）
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-4 pb-24">
@@ -238,7 +324,7 @@ export default function CustomerPortalPage() {
           <div className="bg-white text-slate-800 p-3 rounded-2xl rounded-tl-none shadow max-w-[85%] text-sm">
             こんにちは、{title}。
             <br />
-            ご予約やご質問など、こちらからスタッフとやり取りできます。
+            予約の確認やご質問はこちらへどうぞ。
           </div>
         </div>
 
