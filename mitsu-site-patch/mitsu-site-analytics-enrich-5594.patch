@@ -1,0 +1,759 @@
+From 82640adc39c330469afb3702cc2ee9b8b12107c2 Mon Sep 17 00:00:00 2001
+From: Cursor Agent <cursoragent@cursor.com>
+Date: Sat, 29 Aug 2026 16:51:20 +0000
+Subject: [PATCH] Enrich h-mitsu official site with GA4 and guide pages.
+
+Add analytics hooks for page views and CTA events, fix OG absolute URLs via metadataBase, and publish /system plus a Chiba coming-soon page as groundwork for the new store.
+---
+ .env.local.example                |   4 +
+ docs/ANALYTICS.md                 |  30 +++++
+ src/app/chiba/page.tsx            | 104 +++++++++++++++
+ src/app/layout.tsx                |   9 +-
+ src/app/page.tsx                  |  47 ++++++-
+ src/app/sitemap.ts                |  12 ++
+ src/app/system/page.tsx           | 212 ++++++++++++++++++++++++++++++
+ src/components/Analytics.tsx      |  52 ++++++++
+ src/components/CtaBar.tsx         |  13 +-
+ src/components/OtherAreaLinks.tsx |  14 +-
+ src/lib/analytics.ts              |  37 ++++++
+ 11 files changed, 526 insertions(+), 8 deletions(-)
+ create mode 100644 docs/ANALYTICS.md
+ create mode 100644 src/app/chiba/page.tsx
+ create mode 100644 src/app/system/page.tsx
+ create mode 100644 src/components/Analytics.tsx
+ create mode 100644 src/lib/analytics.ts
+
+diff --git a/.env.local.example b/.env.local.example
+index a3e3f6e..86fda43 100644
+--- a/.env.local.example
++++ b/.env.local.example
+@@ -20,3 +20,7 @@ CRM_RESERVE_SECRET=
+ # 店舗ページでは CRM stores.code から store_id を解決。単体デバッグ用のみ:
+ # HONSHIMEI_RANKING_STORE_ID=1
+ HONSHIMEI_RANKING_REVALIDATE_SECONDS=3600
++
++# Google Analytics 4（未設定なら計測オフ。例: G-XXXXXXXXXX）
++# Vercel Production に設定 → 再デプロイで有効
++NEXT_PUBLIC_GA_MEASUREMENT_ID=
+diff --git a/docs/ANALYTICS.md b/docs/ANALYTICS.md
+new file mode 100644
+index 0000000..c27ecab
+--- /dev/null
++++ b/docs/ANALYTICS.md
+@@ -0,0 +1,30 @@
++# 公式サイト アクセス分析（GA4）
++
++## いま入っているもの
++
++- `NEXT_PUBLIC_GA_MEASUREMENT_ID` が設定されているときだけ GA4 を読み込む
++- App Router のページ遷移で `page_view` を送信
++- 下部 CTA のイベント:
++  - `cta_click`（`phone` / `reserve_open` / `membership_login`）
++  - `generate_lead`（予約フォーム送信成功）
++
++## 有効化手順（約2分）
++
++1. [Google Analytics](https://analytics.google.com/) でプロパティ作成（または既存）
++2. データストリーム「ウェブ」→ 測定ID（`G-XXXXXXXX`）をコピー
++3. Vercel の `mitsu` プロジェクト → Settings → Environment Variables
++4. `NEXT_PUBLIC_GA_MEASUREMENT_ID` = `G-XXXXXXXX` を Production に追加
++5. 再デプロイ（この PR マージ後、または Redeploy）
++6. リアルタイムレポートで `h-mitsu.com` を開いて確認
++
++## おすすめの見方
++
++- リアルタイム: 計測が動いているか
++- 集客 > トラフィック獲得: どの経路から来ているか
++- イベント: `cta_click` / `generate_lead` の店舗別内訳（`store` パラメータ）
++- ページとスクリーン: `/nishifuna` `/kasai` `/kinshicho` `/chiba` `/system` の比較
++
++## 補足
++
++- ID 未設定時はスクリプトを出さない（開発環境は静かなまま）
++- OG 画像は `metadataBase: https://h-mitsu.com` で絶対URL化済み（以前の localhost 崩れを修正）
+diff --git a/src/app/chiba/page.tsx b/src/app/chiba/page.tsx
+new file mode 100644
+index 0000000..7b5ffca
+--- /dev/null
++++ b/src/app/chiba/page.tsx
+@@ -0,0 +1,104 @@
++import type { Metadata } from 'next'
++import Link from 'next/link'
++import OtherAreaLinks from '@/components/OtherAreaLinks'
++
++const serif = "var(--font-noto-serif), 'Noto Serif JP', serif"
++
++export const metadata: Metadata = {
++  title: '千葉店（準備中）',
++  description:
++    '人妻の蜜 千葉店はオープン準備中です。現在は西船橋・葛西・錦糸町エリアにてご案内しています。',
++  robots: {
++    index: true,
++    follow: true,
++  },
++  alternates: {
++    canonical: 'https://h-mitsu.com/chiba',
++  },
++  openGraph: {
++    title: '人妻の蜜 千葉店（準備中）',
++    description: '千葉店オープン準備中。まずは西船橋・葛西・錦糸町をご利用ください。',
++    images: [{ url: '/main_mitsu.jpg', width: 1200, height: 630 }],
++  },
++}
++
++export default function ChibaComingSoonPage() {
++  return (
++    <main className="min-h-screen bg-white text-[#1c1917] pb-20">
++      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-[#b8860b]/30">
++        <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-4">
++          <Link href="/" className="text-[#78716c] text-xs tracking-wider hover:text-[#b8860b] transition">
++            ← 戻る
++          </Link>
++          <h1 className="text-base text-[#1c1917] tracking-[0.2em] font-medium" style={{ fontFamily: serif }}>
++            千葉店
++          </h1>
++        </div>
++      </header>
++
++      <section className="relative overflow-hidden">
++        <div
++          className="absolute inset-0 opacity-40"
++          style={{
++            background:
++              'radial-gradient(ellipse 80% 60% at 50% 0%, rgba(184,134,11,0.18), transparent 70%), linear-gradient(180deg, #fffaf2 0%, #ffffff 55%)',
++          }}
++        />
++        <div className="relative max-w-2xl mx-auto px-4 pt-16 pb-12 text-center">
++          <p className="inline-block text-[10px] tracking-[0.35em] text-[#8a6a1d] border border-[#b8860b]/35 bg-[#b8860b]/10 px-3 py-1 mb-8">
++            COMING SOON
++          </p>
++          <h2
++            className="text-3xl md:text-4xl font-medium tracking-[0.28em] text-[#1c1917] mb-5"
++            style={{ fontFamily: serif }}
++          >
++            千葉店
++          </h2>
++          <div className="w-12 h-px bg-[#b8860b] mx-auto mb-6" />
++          <p className="text-[#78716c] text-sm tracking-wider leading-relaxed max-w-md mx-auto">
++            人妻の蜜 千葉店は、ただいまオープン準備中です。
++            <br />
++            オープン次第、出勤・在籍情報をこちらで公開します。
++          </p>
++        </div>
++      </section>
++
++      <section className="max-w-2xl mx-auto px-4 pb-14">
++        <div className="bg-[#fafaf9] border border-[#b8860b]/20 rounded-xl p-6 text-center">
++          <p className="text-[10px] text-[#b8860b] tracking-[0.3em] mb-3" style={{ fontFamily: serif }}>
++            NOW OPEN
++          </p>
++          <p className="text-sm text-[#1c1917] tracking-wider mb-6" style={{ fontFamily: serif }}>
++            まずはこちらのエリアをご利用ください
++          </p>
++          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
++            {[
++              { href: '/nishifuna', label: '西船橋' },
++              { href: '/kasai', label: '葛西' },
++              { href: '/kinshicho', label: '錦糸町' },
++            ].map((area) => (
++              <Link
++                key={area.href}
++                href={area.href}
++                className="bg-white border border-[#b8860b]/25 rounded-lg py-4 text-sm tracking-wider text-[#1c1917] hover:border-[#b8860b]/50 hover:text-[#b8860b] transition"
++                style={{ fontFamily: serif }}
++              >
++                {area.label}
++              </Link>
++            ))}
++          </div>
++        </div>
++
++        <div className="mt-8 text-center space-y-4">
++          <Link
++            href="/system"
++            className="inline-block border border-[#b8860b]/30 text-[#b8860b] text-xs px-8 py-3 tracking-[0.15em] hover:bg-[#b8860b]/5 transition"
++          >
++            ご利用案内を見る
++          </Link>
++          <OtherAreaLinks />
++        </div>
++      </section>
++    </main>
++  )
++}
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index a1b3f40..b554d08 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -4,10 +4,12 @@ import { getBrand } from '@/lib/brand/get-brand'
+ import { BrandProvider } from '@/lib/brand/brand-context'
+ import { ThemeInjector } from '@/components/brand/theme-injector'
+ import AgeVerification from '@/components/AgeVerification'
++import Analytics from '@/components/Analytics'
+ import CtaBar from '@/components/CtaBar'
+ import './globals.css'
+ 
+ const SLUG = 'hitomitsu'
++const SITE_URL = 'https://h-mitsu.com'
+ 
+ const notoSerif = Noto_Serif_JP({
+   weight: ['400', '500', '700'],
+@@ -29,18 +31,20 @@ export async function generateMetadata(): Promise<Metadata> {
+   const siteDescription =
+     '西船橋・葛西・錦糸町で人妻・熟女デリヘルをお探しなら「人妻の蜜」。厳選キャストが極上の癒やしをお届け。出勤情報・写メ日記も毎日更新。'
+   return {
++    metadataBase: new URL(SITE_URL),
+     title: {
+       template: '%s | 人妻の蜜（ひとづまのみつ）',
+       default: siteTitle,
+     },
+     description: siteDescription,
+-    keywords: ['デリヘル', '人妻', '熟女', '西船橋', '葛西', '錦糸町', '市川', '幕張', '出張'],
++    keywords: ['デリヘル', '人妻', '熟女', '西船橋', '葛西', '錦糸町', '市川', '幕張', '千葉', '出張'],
+     alternates: {
+-      canonical: 'https://h-mitsu.com',
++      canonical: SITE_URL,
+     },
+     openGraph: {
+       title: siteTitle,
+       description: siteDescription,
++      url: SITE_URL,
+       siteName: brand.name,
+       locale: 'ja_JP',
+       type: 'website',
+@@ -68,6 +72,7 @@ export default async function RootLayout({
+         className={`${notoSerif.variable} ${notoSans.variable} antialiased`}
+         style={{ fontFamily: "'Noto Sans JP', sans-serif" }}
+       >
++        <Analytics />
+         <AgeVerification />
+         <BrandProvider brand={brand}>
+           <ThemeInjector />
+diff --git a/src/app/page.tsx b/src/app/page.tsx
+index 1f88326..4dd7042 100644
+--- a/src/app/page.tsx
++++ b/src/app/page.tsx
+@@ -92,7 +92,7 @@ export default async function MitsuPage() {
+       addressRegion: '千葉県',
+       addressCountry: 'JP',
+     },
+-    areaServed: ['西船橋', '葛西', '錦糸町'],
++    areaServed: ['西船橋', '葛西', '錦糸町', '幕張', '市川', '千葉'],
+     openingHours: 'Mo-Su 10:00-28:00',
+   }
+ 
+@@ -198,6 +198,7 @@ export default async function MitsuPage() {
+                 desc: '錦糸町店の出勤情報',
+                 highlight: true,
+                 ribbonText: 'PRE OPEN',
++                badge: 'プレオープン',
+               },
+             ].map((a) => (
+               <Link
+@@ -225,9 +226,9 @@ export default async function MitsuPage() {
+                   <p className="text-base font-medium tracking-wider text-[#1c1917]" style={{ fontFamily: serif }}>
+                     {a.title}
+                   </p>
+-                  {a.highlight ? (
++                  {a.badge ? (
+                     <span className="shrink-0 rounded-full border border-[#b8860b]/35 bg-[#b8860b]/10 px-2 py-0.5 text-[9px] font-semibold tracking-wider text-[#8a6a1d]">
+-                      プレオープン
++                      {a.badge}
+                     </span>
+                   ) : null}
+                 </div>
+@@ -237,13 +238,40 @@ export default async function MitsuPage() {
+             ))}
+           </div>
+ 
+-          <div className="mt-10 text-center">
++          <Link
++            href="/chiba"
++            className="mt-3 flex items-center justify-between gap-3 bg-white border border-dashed border-[#b8860b]/40 rounded-xl p-5 hover:border-[#b8860b]/70 hover:shadow-sm transition"
++            aria-label="千葉店（準備中）"
++          >
++            <div>
++              <p className="text-[10px] text-[#b8860b] tracking-[0.3em] mb-1" style={{ fontFamily: serif }}>
++                COMING SOON
++              </p>
++              <p className="text-base font-medium tracking-wider text-[#1c1917]" style={{ fontFamily: serif }}>
++                千葉店
++              </p>
++              <p className="text-[11px] text-[#78716c] mt-1.5 tracking-wider">
++                オープン準備中。詳細はこちら
++              </p>
++            </div>
++            <span className="shrink-0 text-[10px] tracking-wider text-[#8a6a1d] border border-[#b8860b]/30 bg-[#b8860b]/8 px-2.5 py-1">
++              準備中
++            </span>
++          </Link>
++
++          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
+             <Link
+               href="/schedule"
+               className="inline-block border border-[#b8860b]/30 text-[#b8860b] text-xs px-8 py-3 tracking-[0.15em] hover:bg-[#b8860b]/5 transition"
+             >
+               出勤情報（総合）を見る
+             </Link>
++            <Link
++              href="/system"
++              className="inline-block border border-[#b8860b]/30 text-[#b8860b] text-xs px-8 py-3 tracking-[0.15em] hover:bg-[#b8860b]/5 transition"
++            >
++              ご利用案内・FAQ
++            </Link>
+           </div>
+         </div>
+       </section>
+@@ -262,6 +290,17 @@ export default async function MitsuPage() {
+             {brand.area && <p>{brand.area}</p>}
+             <p>営業時間: 10:00 - 翌4:00</p>
+           </div>
++          <p className="text-[11px] text-[#78716c] mt-5">
++            <Link href="/system" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
++              ご利用案内
++            </Link>
++            <span className="mx-2 text-[#d6d3d1]" aria-hidden>
++              ·
++            </span>
++            <Link href="/chiba" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
++              千葉店（準備中）
++            </Link>
++          </p>
+           <OtherAreaLinks />
+           <p className="text-[#a8a29e] text-[10px] mt-10">
+             &copy; {new Date().getFullYear()} {brand.name} All Rights Reserved.
+diff --git a/src/app/sitemap.ts b/src/app/sitemap.ts
+index a661ce2..e6596fc 100644
+--- a/src/app/sitemap.ts
++++ b/src/app/sitemap.ts
+@@ -59,6 +59,18 @@ export default function sitemap(): MetadataRoute.Sitemap {
+       changeFrequency: 'weekly',
+       priority: 0.6,
+     },
++    {
++      url: `${baseUrl}/chiba`,
++      lastModified: now,
++      changeFrequency: 'weekly',
++      priority: 0.5,
++    },
++    {
++      url: `${baseUrl}/system`,
++      lastModified: now,
++      changeFrequency: 'monthly',
++      priority: 0.7,
++    },
+     {
+       url: `${baseUrl}/diary`,
+       lastModified: now,
+diff --git a/src/app/system/page.tsx b/src/app/system/page.tsx
+new file mode 100644
+index 0000000..c2331a7
+--- /dev/null
++++ b/src/app/system/page.tsx
+@@ -0,0 +1,212 @@
++import type { Metadata } from 'next'
++import Link from 'next/link'
++import { HITOMITSU_PHONE } from '@/lib/brand/hitomitsu-phone'
++import OtherAreaLinks from '@/components/OtherAreaLinks'
++
++const serif = "var(--font-noto-serif), 'Noto Serif JP', serif"
++const PHONE_DISPLAY = '050-1748-7999'
++const PHONE_TEL = HITOMITSU_PHONE
++
++export const metadata: Metadata = {
++  title: 'ご利用案内・料金の目安',
++  description:
++    '人妻の蜜のご利用の流れ、料金の目安、よくある質問。西船橋・葛西・錦糸町エリアの人妻・熟女デリヘル。',
++  alternates: {
++    canonical: 'https://h-mitsu.com/system',
++  },
++  openGraph: {
++    title: 'ご利用案内・料金の目安 | 人妻の蜜',
++    description: 'ご利用の流れ・料金の目安・FAQ。お電話一本でスムーズにご案内します。',
++    images: [{ url: '/main_mitsu.jpg', width: 1200, height: 630 }],
++  },
++}
++
++const FLOW = [
++  {
++    step: '01',
++    title: 'お電話またはWEB予約',
++    body: 'ご希望のエリア・時間・コースをお伝えください。会員の方はWEB予約もご利用いただけます。',
++  },
++  {
++    step: '02',
++    title: 'キャストのご案内',
++    body: '出勤状況を確認し、ご希望に合うキャストをご提案します。指名・おまかせどちらもOKです。',
++  },
++  {
++    step: '03',
++    title: '場所の確認',
++    body: 'ホテルまたはご自宅へお伺いします。最寄り駅やホテル名が分かるとスムーズです。',
++  },
++  {
++    step: '04',
++    title: 'ご対面・サービス',
++    body: 'キャスト到着後、コース時間いっぱいリラックスしてお過ごしください。',
++  },
++] as const
++
++const FAQ = [
++  {
++    q: '初めてでも大丈夫ですか？',
++    a: 'はい。スタッフが電話で丁寧にご案内します。分からない点はそのままお尋ねください。',
++  },
++  {
++    q: '料金はいくらですか？',
++    a: 'コース料金はキャストのクラスにより異なります。詳細は各キャストのプロフィール、またはお電話でご確認ください。交通費はエリアにより別途かかる場合があります。',
++  },
++  {
++    q: 'クレジットカードは使えますか？',
++    a: '対応状況は時期により異なります。お電話の際に「カード希望」とお伝えいただければ、その時点の対応をご案内します。',
++  },
++  {
++    q: 'どのくらいで来てもらえますか？',
++    a: '西船橋・葛西・錦糸町周辺であれば、出勤状況により短時間でのご案内が可能な場合があります。最新の出勤は各エリアページでご確認ください。',
++  },
++  {
++    q: '領収書は発行できますか？',
++    a: 'はい。店名が分からない形での発行にも対応しています。ご予約時にお申し付けください。',
++  },
++] as const
++
++function SectionHeading({ children }: { children: React.ReactNode }) {
++  return (
++    <div className="text-center mb-8">
++      <h2 className="text-sm tracking-[0.2em] text-[#1c1917] mb-3" style={{ fontFamily: serif }}>
++        {children}
++      </h2>
++      <div className="w-10 h-px bg-[#b8860b] mx-auto" />
++    </div>
++  )
++}
++
++export default function SystemPage() {
++  const faqLd = {
++    '@context': 'https://schema.org',
++    '@type': 'FAQPage',
++    mainEntity: FAQ.map((item) => ({
++      '@type': 'Question',
++      name: item.q,
++      acceptedAnswer: { '@type': 'Answer', text: item.a },
++    })),
++  }
++
++  return (
++    <main className="min-h-screen bg-white text-[#1c1917] pb-20">
++      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
++
++      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-[#b8860b]/30">
++        <div className="max-w-2xl mx-auto px-4 py-4 flex items-center gap-4">
++          <Link href="/" className="text-[#78716c] text-xs tracking-wider hover:text-[#b8860b] transition">
++            ← 戻る
++          </Link>
++          <h1 className="text-base text-[#1c1917] tracking-[0.2em] font-medium" style={{ fontFamily: serif }}>
++            ご利用案内
++          </h1>
++        </div>
++      </header>
++
++      <section className="py-14 px-4 text-center">
++        <p className="text-[#b8860b] text-[10px] tracking-[0.5em] mb-6 uppercase">How to use</p>
++        <h2 className="text-2xl tracking-[0.25em] text-[#1c1917] mb-4" style={{ fontFamily: serif }}>
++          ご利用案内
++        </h2>
++        <div className="w-12 h-px bg-[#b8860b] mx-auto mb-6" />
++        <p className="text-[#78716c] text-sm tracking-wider leading-relaxed max-w-md mx-auto">
++          人妻の蜜は西船橋・葛西・錦糸町を中心に出張するデリバリーヘルスです。
++          <br />
++          お電話一本で、その日の出勤からご案内までお手伝いします。
++        </p>
++      </section>
++
++      <section className="px-4 pb-14">
++        <div className="max-w-2xl mx-auto">
++          <SectionHeading>ご利用の流れ</SectionHeading>
++          <ol className="space-y-4">
++            {FLOW.map((item) => (
++              <li
++                key={item.step}
++                className="bg-[#fafaf9] border border-[#b8860b]/15 rounded-xl p-5 flex gap-4"
++              >
++                <span
++                  className="shrink-0 text-[#b8860b] text-sm tracking-wider font-medium"
++                  style={{ fontFamily: serif }}
++                >
++                  {item.step}
++                </span>
++                <div>
++                  <p className="text-sm text-[#1c1917] tracking-wider font-medium mb-1.5">{item.title}</p>
++                  <p className="text-[12px] text-[#78716c] leading-relaxed tracking-wider">{item.body}</p>
++                </div>
++              </li>
++            ))}
++          </ol>
++        </div>
++      </section>
++
++      <section className="px-4 pb-14 bg-[#fafaf9]">
++        <div className="max-w-2xl mx-auto py-14">
++          <SectionHeading>営業・基本情報</SectionHeading>
++          <dl className="bg-white border border-[#b8860b]/15 rounded-xl divide-y divide-[#e7e5e4]">
++            {[
++              ['営業時間', '10:00 〜 翌4:00（年中無休）'],
++              ['対応エリア', '西船橋・葛西・錦糸町（幕張・市川へも出張可）'],
++              ['電話予約', PHONE_DISPLAY],
++              ['受付', '電話 / WEB予約（会員） / サイトからの予約フォーム'],
++            ].map(([dt, dd]) => (
++              <div key={dt} className="px-5 py-4 flex flex-col sm:flex-row sm:gap-6">
++                <dt className="text-[11px] text-[#b8860b] tracking-wider shrink-0 sm:w-28">{dt}</dt>
++                <dd className="text-sm text-[#1c1917] tracking-wider mt-1 sm:mt-0">{dd}</dd>
++              </div>
++            ))}
++          </dl>
++          <p className="text-center text-[11px] text-[#a8a29e] mt-4 tracking-wider">
++            ※ キャスト別のコース料金・オプションは各プロフィール、またはお電話でご確認ください。
++          </p>
++          <div className="mt-8 text-center">
++            <a
++              href={`tel:${PHONE_TEL}`}
++              className="inline-block bg-[#b8860b] text-white text-xs px-10 py-3.5 tracking-[0.2em] hover:bg-[#a07508] transition"
++            >
++              ☎ {PHONE_DISPLAY} に電話する
++            </a>
++          </div>
++        </div>
++      </section>
++
++      <section className="px-4 py-14">
++        <div className="max-w-2xl mx-auto">
++          <SectionHeading>よくある質問</SectionHeading>
++          <div className="space-y-3">
++            {FAQ.map((item) => (
++              <details
++                key={item.q}
++                className="group bg-white border border-[#b8860b]/15 rounded-xl open:shadow-sm"
++              >
++                <summary className="cursor-pointer list-none px-5 py-4 text-sm text-[#1c1917] tracking-wider flex items-center justify-between gap-3">
++                  <span>{item.q}</span>
++                  <span className="text-[#b8860b] text-lg leading-none group-open:rotate-45 transition-transform">
++                    +
++                  </span>
++                </summary>
++                <p className="px-5 pb-4 text-[12px] text-[#78716c] leading-relaxed tracking-wider border-t border-[#f5f5f4] pt-3">
++                  {item.a}
++                </p>
++              </details>
++            ))}
++          </div>
++        </div>
++      </section>
++
++      <section className="px-4 pb-10">
++        <div className="max-w-2xl mx-auto text-center space-y-3">
++          <Link
++            href="/nishifuna"
++            className="inline-block border border-[#b8860b]/30 text-[#b8860b] text-xs px-8 py-3 tracking-[0.15em] hover:bg-[#b8860b]/5 transition"
++          >
++            西船橋の出勤を見る
++          </Link>
++          <OtherAreaLinks />
++        </div>
++      </section>
++    </main>
++  )
++}
+diff --git a/src/components/Analytics.tsx b/src/components/Analytics.tsx
+new file mode 100644
+index 0000000..a75a3a7
+--- /dev/null
++++ b/src/components/Analytics.tsx
+@@ -0,0 +1,52 @@
++'use client'
++
++import Script from 'next/script'
++import { usePathname, useSearchParams } from 'next/navigation'
++import { Suspense, useEffect } from 'react'
++import { GA_MEASUREMENT_ID, isAnalyticsEnabled } from '@/lib/analytics'
++
++function AnalyticsPageViews() {
++  const pathname = usePathname()
++  const searchParams = useSearchParams()
++
++  useEffect(() => {
++    if (!isAnalyticsEnabled() || typeof window.gtag !== 'function') return
++    const query = searchParams?.toString()
++    const pagePath = query ? `${pathname}?${query}` : pathname || '/'
++    window.gtag('event', 'page_view', {
++      page_path: pagePath,
++      page_location: window.location.href,
++      page_title: document.title,
++    })
++  }, [pathname, searchParams])
++
++  return null
++}
++
++/**
++ * Loads GA4 when NEXT_PUBLIC_GA_MEASUREMENT_ID is set.
++ * Page views are sent on client navigations (App Router).
++ */
++export default function Analytics() {
++  if (!isAnalyticsEnabled()) return null
++
++  return (
++    <>
++      <Script
++        src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
++        strategy="afterInteractive"
++      />
++      <Script id="ga4-init" strategy="afterInteractive">
++        {`
++          window.dataLayer = window.dataLayer || [];
++          function gtag(){dataLayer.push(arguments);}
++          gtag('js', new Date());
++          gtag('config', '${GA_MEASUREMENT_ID}', { send_page_view: false });
++        `}
++      </Script>
++      <Suspense fallback={null}>
++        <AnalyticsPageViews />
++      </Suspense>
++    </>
++  )
++}
+diff --git a/src/components/CtaBar.tsx b/src/components/CtaBar.tsx
+index 06f1f18..d03869a 100644
+--- a/src/components/CtaBar.tsx
++++ b/src/components/CtaBar.tsx
+@@ -5,6 +5,7 @@ import Link from 'next/link'
+ import { usePathname } from 'next/navigation'
+ import { HITOMITSU_PHONE } from '@/lib/brand/hitomitsu-phone'
+ import { membershipUrl } from '@/lib/membership'
++import { trackCta, trackEvent } from '@/lib/analytics'
+ 
+ const PHONE = HITOMITSU_PHONE
+ const COURSES = ['60分', '90分', '120分', '180分']
+@@ -160,6 +161,11 @@ export default function CtaBar() {
+         }),
+       })
+       if (!res.ok) throw new Error('Failed to submit reservation notification')
++      trackEvent('generate_lead', {
++        method: 'reserve_form',
++        store,
++        omakase,
++      })
+       setDone(true)
+     } catch {
+       alert('送信に失敗しました。お電話にてお問い合わせください。')
+@@ -178,6 +184,7 @@ export default function CtaBar() {
+         <div className="flex">
+           <a
+             href={`tel:${PHONE}`}
++            onClick={() => trackCta('phone', { store })}
+             className="flex-1 flex items-center justify-center gap-2 py-3 text-[14px] font-semibold text-[#b8860b] hover:bg-[#b8860b]/5 transition-colors"
+           >
+             <span className="text-base">☎</span>
+@@ -186,7 +193,10 @@ export default function CtaBar() {
+           <div className="w-px bg-[#b8860b]/15 my-2" />
+           <button
+             type="button"
+-            onClick={() => setOpen(true)}
++            onClick={() => {
++              trackCta('reserve_open', { store })
++              setOpen(true)
++            }}
+             className="flex-1 flex items-center justify-center gap-2 py-3 text-[14px] font-semibold text-white bg-[#b8860b] hover:bg-[#a07508] transition-colors"
+           >
+             <span className="text-base">📅</span>
+@@ -195,6 +205,7 @@ export default function CtaBar() {
+         </div>
+         <a
+           href={membershipUrl({ store: storeKeyFromPath(pathname), path: 'login' })}
++          onClick={() => trackCta('membership_login', { store })}
+           className="flex items-center justify-center gap-2 py-2.5 text-[12px] font-semibold tracking-[0.08em] text-[#1c1917] bg-[#fff8ef] border-t border-[#b8860b]/15 hover:bg-[#fff1df] transition-colors"
+         >
+           会員ログイン・Web予約
+diff --git a/src/components/OtherAreaLinks.tsx b/src/components/OtherAreaLinks.tsx
+index d77e6a3..f777a37 100644
+--- a/src/components/OtherAreaLinks.tsx
++++ b/src/components/OtherAreaLinks.tsx
+@@ -1,13 +1,19 @@
+ import Link from 'next/link'
+ 
+ /**
+- * メインタブから外した出張エリア（SEO用テキストリンク）
++ * メインタブから外した出張エリア・案内ページ（SEO用テキストリンク）
+  */
+ export default function OtherAreaLinks() {
+   return (
+     <div className="text-center pt-2">
+       <p className="text-[10px] text-[#a8a29e] tracking-wider mb-2">リンク</p>
+       <p className="text-[11px] text-[#78716c]">
++        <Link href="/system" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
++          ご利用案内
++        </Link>
++        <span className="mx-2 text-[#d6d3d1]" aria-hidden>
++          ·
++        </span>
+         <Link href="/recruit" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+           求人情報
+         </Link>
+@@ -23,6 +29,12 @@ export default function OtherAreaLinks() {
+         <Link href="/ichikawa" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+           市川
+         </Link>
++        <span className="mx-2 text-[#d6d3d1]" aria-hidden>
++          ·
++        </span>
++        <Link href="/chiba" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
++          千葉店
++        </Link>
+       </p>
+     </div>
+   )
+diff --git a/src/lib/analytics.ts b/src/lib/analytics.ts
+new file mode 100644
+index 0000000..924aae6
+--- /dev/null
++++ b/src/lib/analytics.ts
+@@ -0,0 +1,37 @@
++/**
++ * GA4 helpers for the public site.
++ * Measurement ID comes from NEXT_PUBLIC_GA_MEASUREMENT_ID (e.g. G-XXXXXXXX).
++ * When unset, all calls are no-ops so local/dev stays quiet.
++ */
++
++export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID?.trim() || ''
++
++export function isAnalyticsEnabled(): boolean {
++  return /^G-[A-Z0-9]+$/i.test(GA_MEASUREMENT_ID)
++}
++
++type GtagArgs = [string, ...unknown[]]
++
++declare global {
++  interface Window {
++    dataLayer?: unknown[]
++    gtag?: (...args: GtagArgs) => void
++  }
++}
++
++export function trackEvent(
++  eventName: string,
++  params?: Record<string, string | number | boolean | undefined>
++): void {
++  if (typeof window === 'undefined') return
++  if (!isAnalyticsEnabled() || typeof window.gtag !== 'function') return
++  window.gtag('event', eventName, params)
++}
++
++/** Common CTA events used across the sticky bar and reserve modal. */
++export function trackCta(action: string, detail?: Record<string, string | undefined>): void {
++  trackEvent('cta_click', {
++    cta_action: action,
++    ...detail,
++  })
++}
+-- 
+2.43.0
+
