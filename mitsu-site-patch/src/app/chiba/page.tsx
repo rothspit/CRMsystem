@@ -58,7 +58,7 @@ export default function ChibaComingSoonPage() {
           <p className="text-[#78716c] text-sm tracking-wider leading-relaxed max-w-md mx-auto">
             人妻の蜜 千葉店は、ただいまオープン準備中です。
             <br />
-            オープン次第、出勤・在籍情報をこちらで公開します。
+            西船橋本店・葛西に続く、次の拠点として公開予定です。
           </p>
         </div>
       </section>
@@ -71,11 +71,10 @@ export default function ChibaComingSoonPage() {
           <p className="text-sm text-[#1c1917] tracking-wider mb-6" style={{ fontFamily: serif }}>
             まずはこちらのエリアをご利用ください
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[
-              { href: '/nishifuna', label: '西船橋' },
+              { href: '/nishifuna', label: '西船橋本店' },
               { href: '/kasai', label: '葛西' },
-              { href: '/kinshicho', label: '錦糸町' },
             ].map((area) => (
               <Link
                 key={area.href}

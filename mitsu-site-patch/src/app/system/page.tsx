@@ -59,7 +59,7 @@ const FAQ = [
   },
   {
     q: 'どのくらいで来てもらえますか？',
-    a: '西船橋・葛西・錦糸町周辺であれば、出勤状況により短時間でのご案内が可能な場合があります。最新の出勤は各エリアページでご確認ください。',
+    a: '西船橋本店・葛西周辺であれば、出勤状況により短時間でのご案内が可能な場合があります。最新の出勤は各エリアページでご確認ください。',
   },
   {
     q: '領収書は発行できますか？',
@@ -110,11 +110,11 @@ export default function SystemPage() {
           ご利用案内
         </h2>
         <div className="w-12 h-px bg-[#b8860b] mx-auto mb-6" />
-        <p className="text-[#78716c] text-sm tracking-wider leading-relaxed max-w-md mx-auto">
-          人妻の蜜は西船橋・葛西・錦糸町を中心に出張するデリバリーヘルスです。
-          <br />
-          お電話一本で、その日の出勤からご案内までお手伝いします。
-        </p>
+          <p className="text-[#78716c] text-sm tracking-wider leading-relaxed max-w-md mx-auto">
+            人妻の蜜は西船橋本店を拠点に、葛西エリアへ展開するデリバリーヘルスです。
+            <br />
+            千葉店もオープン準備中。お電話一本でご案内します。
+          </p>
       </section>
 
       <section className="px-4 pb-14">
@@ -148,7 +148,7 @@ export default function SystemPage() {
           <dl className="bg-white border border-[#b8860b]/15 rounded-xl divide-y divide-[#e7e5e4]">
             {[
               ['営業時間', '10:00 〜 翌4:00（年中無休）'],
-              ['対応エリア', '西船橋・葛西・錦糸町（幕張・市川へも出張可）'],
+              ['対応エリア', '西船橋本店・葛西（千葉店準備中／幕張・市川へも出張可）'],
               ['電話予約', PHONE_DISPLAY],
               ['受付', '電話 / WEB予約（会員） / サイトからの予約フォーム'],
             ].map(([dt, dd]) => (
