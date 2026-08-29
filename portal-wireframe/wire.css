@@ -337,6 +337,123 @@ a { color: inherit; text-decoration: none; }
   border-left: 3px solid var(--wire-border);
 }
 
+/* diary */
+.diary-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.diary-item {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 1rem;
+  padding: 0.85rem;
+  align-items: start;
+}
+.diary-thumb {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-family: sans-serif;
+  color: var(--muted);
+}
+.diary-item h3 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+.diary-item .meta {
+  font-family: sans-serif;
+  font-size: 0.75rem;
+  color: var(--muted);
+  margin-bottom: 0.4rem;
+}
+.diary-item .excerpt {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.diary-detail {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 1rem 1.25rem 2rem;
+}
+.diary-detail .meta {
+  font-family: sans-serif;
+  font-size: 0.8rem;
+  color: var(--muted);
+  margin: 0 0 1.25rem;
+}
+.diary-detail h1 {
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
+  margin: 0 0 0.5rem;
+}
+.diary-photos {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+  margin: 1.25rem 0;
+}
+.diary-photos .wire {
+  aspect-ratio: 4/3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: sans-serif;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.diary-body {
+  font-size: 0.95rem;
+  line-height: 1.7;
+  margin-bottom: 1.5rem;
+}
+.filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  font-family: sans-serif;
+  font-size: 0.8rem;
+}
+.filter-row a {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--line);
+  background: #fff;
+  opacity: 0.7;
+}
+.filter-row a.is-active {
+  opacity: 1;
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.flow-box {
+  padding: 1.25rem;
+  margin: 1rem 0 2rem;
+  font-family: sans-serif;
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+.flow-box h3 {
+  margin: 0 0 0.75rem;
+  font-family: serif;
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+}
+.flow-box ol {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+.flow-box li { margin-bottom: 0.35rem; }
+
 @media (max-width: 700px) {
   .grid-4 { grid-template-columns: repeat(2, 1fr); }
   .grid-2 { grid-template-columns: 1fr; }
