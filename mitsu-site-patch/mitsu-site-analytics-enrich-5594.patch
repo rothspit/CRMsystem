@@ -1,7 +1,7 @@
 From 82640adc39c330469afb3702cc2ee9b8b12107c2 Mon Sep 17 00:00:00 2001
 From: Cursor Agent <cursoragent@cursor.com>
 Date: Sat, 29 Aug 2026 16:51:20 +0000
-Subject: [PATCH] Enrich h-mitsu official site with GA4 and guide pages.
+Subject: [PATCH 1/2] Enrich h-mitsu official site with GA4 and guide pages.
 
 Add analytics hooks for page views and CTA events, fix OG absolute URLs via metadataBase, and publish /system plus a Chiba coming-soon page as groundwork for the new store.
 ---
@@ -754,6 +754,69 @@ index 0000000..924aae6
 +    ...detail,
 +  })
 +}
+-- 
+2.43.0
+
+
+From 97637057505515c8ade91b78c8d4e7c719f1eac6 Mon Sep 17 00:00:00 2001
+From: Cursor Agent <cursoragent@cursor.com>
+Date: Sat, 29 Aug 2026 16:56:29 +0000
+Subject: [PATCH 2/2] docs: point GA setup at VPS instead of Vercel.
+
+Production h-mitsu.com already runs on nginx/VPS; drop Vercel env instructions.
+---
+ .env.local.example |  2 +-
+ docs/ANALYTICS.md  | 21 ++++++++++++++-------
+ 2 files changed, 15 insertions(+), 8 deletions(-)
+
+diff --git a/.env.local.example b/.env.local.example
+index 86fda43..dfa4551 100644
+--- a/.env.local.example
++++ b/.env.local.example
+@@ -22,5 +22,5 @@ CRM_RESERVE_SECRET=
+ HONSHIMEI_RANKING_REVALIDATE_SECONDS=3600
+ 
+ # Google Analytics 4（未設定なら計測オフ。例: G-XXXXXXXXXX）
+-# Vercel Production に設定 → 再デプロイで有効
++# VPS の .env に設定 → 再ビルド／デプロイで有効（NEXT_PUBLIC_* はビルド時埋め込み）
+ NEXT_PUBLIC_GA_MEASUREMENT_ID=
+diff --git a/docs/ANALYTICS.md b/docs/ANALYTICS.md
+index c27ecab..9a2cdbd 100644
+--- a/docs/ANALYTICS.md
++++ b/docs/ANALYTICS.md
+@@ -8,14 +8,20 @@
+   - `cta_click`（`phone` / `reserve_open` / `membership_login`）
+   - `generate_lead`（予約フォーム送信成功）
+ 
+-## 有効化手順（約2分）
++## 有効化手順（VPS）
+ 
+-1. [Google Analytics](https://analytics.google.com/) でプロパティ作成（または既存）
+-2. データストリーム「ウェブ」→ 測定ID（`G-XXXXXXXX`）をコピー
+-3. Vercel の `mitsu` プロジェクト → Settings → Environment Variables
+-4. `NEXT_PUBLIC_GA_MEASUREMENT_ID` = `G-XXXXXXXX` を Production に追加
+-5. 再デプロイ（この PR マージ後、または Redeploy）
+-6. リアルタイムレポートで `h-mitsu.com` を開いて確認
++本番 `h-mitsu.com` は Vercel ではなく VPS（nginx + Next.js）です。  
++デプロイは GitHub Actions → SSH → `/root/mitsu/deploy.sh`。
++
++1. [Google Analytics](https://analytics.google.com/) で測定ID（`G-XXXXXXXX`）を取得
++2. VPS 上の環境変数に追加（例: `/root/mitsu/.env` や deploy が読む `.env.production`）
++   ```bash
++   NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXX
++   ```
++3. `main` へマージして自動デプロイ、または VPS で既存の `deploy.sh` を実行
++4. GA のリアルタイムレポートで `h-mitsu.com` を開いて確認
++
++※ `NEXT_PUBLIC_*` はビルド時に埋め込まれるため、**環境変数を変えたら再ビルドが必要**です。
+ 
+ ## おすすめの見方
+ 
+@@ -28,3 +34,4 @@
+ 
+ - ID 未設定時はスクリプトを出さない（開発環境は静かなまま）
+ - OG 画像は `metadataBase: https://h-mitsu.com` で絶対URL化済み（以前の localhost 崩れを修正）
++- 旧 `mitsu-two.vercel.app` は残っていても本番ではないので、契約切れなら放置／DNS整理でOK
 -- 
 2.43.0
 

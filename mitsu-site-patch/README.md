@@ -16,21 +16,26 @@
    - トップに千葉店導線・ご利用案内リンク
    - OG画像の localhost 崩れを `metadataBase` で修正
 
+## 公開先について
+
+本番 `https://h-mitsu.com` は **VPS（nginx）** です。Vercel 契約は不要です。  
+デプロイは `mitsu` の GitHub Actions（SSH → `/root/mitsu/deploy.sh`）。
+
 ## PCでの適用手順
 
 ```bash
 cd /path/to/mitsu
 git checkout -b cursor/mitsu-site-analytics-enrich-5594
 git apply /path/to/mitsu-site-analytics-enrich-5594.patch
-# またはこのフォルダの差分を手動マージ
 git add -A && git commit -m "Enrich h-mitsu official site with GA4 and guide pages."
 git push -u origin HEAD
+# main マージ後、Actions で VPS デプロイ
 ```
 
 ## デプロイ後にやること
 
-1. Vercel（mitsu）に `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXX` を追加
-2. 再デプロイ
+1. VPS の `.env` に `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-XXXXXXXX` を追加
+2. 再ビルド／デプロイ（`NEXT_PUBLIC_*` はビルド時埋め込み）
 3. GA リアルタイムで h-mitsu.com を確認
 
 ## 千葉店の本実装（PC復帰後）
