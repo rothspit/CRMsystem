@@ -1,7 +1,7 @@
 From 82640adc39c330469afb3702cc2ee9b8b12107c2 Mon Sep 17 00:00:00 2001
 From: Cursor Agent <cursoragent@cursor.com>
 Date: Sat, 29 Aug 2026 16:51:20 +0000
-Subject: [PATCH 1/2] Enrich h-mitsu official site with GA4 and guide pages.
+Subject: [PATCH 1/3] Enrich h-mitsu official site with GA4 and guide pages.
 
 Add analytics hooks for page views and CTA events, fix OG absolute URLs via metadataBase, and publish /system plus a Chiba coming-soon page as groundwork for the new store.
 ---
@@ -761,7 +761,7 @@ index 0000000..924aae6
 From 97637057505515c8ade91b78c8d4e7c719f1eac6 Mon Sep 17 00:00:00 2001
 From: Cursor Agent <cursoragent@cursor.com>
 Date: Sat, 29 Aug 2026 16:56:29 +0000
-Subject: [PATCH 2/2] docs: point GA setup at VPS instead of Vercel.
+Subject: [PATCH 2/3] docs: point GA setup at VPS instead of Vercel.
 
 Production h-mitsu.com already runs on nginx/VPS; drop Vercel env instructions.
 ---
@@ -817,6 +817,864 @@ index c27ecab..9a2cdbd 100644
  - ID 未設定時はスクリプトを出さない（開発環境は静かなまま）
  - OG 画像は `metadataBase: https://h-mitsu.com` で絶対URL化済み（以前の localhost 崩れを修正）
 +- 旧 `mitsu-two.vercel.app` は残っていても本番ではないので、契約切れなら放置／DNS整理でOK
+-- 
+2.43.0
+
+
+From 5c14255356306bd382287cf693c9cf3998f647b1 Mon Sep 17 00:00:00 2001
+From: Cursor Agent <cursoragent@cursor.com>
+Date: Sat, 29 Aug 2026 17:11:01 +0000
+Subject: [PATCH 3/3] Restructure homepage around Nishifunabashi flagship and
+ Chiba next.
+
+Replace Kinshicho as a primary tab with Chiba coming-soon, centralize public area config, and document the CRM open checklist.
+---
+ docs/STORE_ROLLOUT.md             |  24 +++
+ src/app/chiba/page.tsx            |   7 +-
+ src/app/layout.tsx                |   6 +-
+ src/app/page.tsx                  | 307 ++++++++++++++----------------
+ src/app/sitemap.ts                |  10 +-
+ src/app/system/page.tsx           |  14 +-
+ src/components/OtherAreaLinks.tsx |  33 ++--
+ src/components/StoreAreaNav.tsx   |  69 ++-----
+ src/lib/hitoduma/public-areas.ts  |  82 ++++++++
+ 9 files changed, 301 insertions(+), 251 deletions(-)
+ create mode 100644 docs/STORE_ROLLOUT.md
+ create mode 100644 src/lib/hitoduma/public-areas.ts
+
+diff --git a/docs/STORE_ROLLOUT.md b/docs/STORE_ROLLOUT.md
+new file mode 100644
+index 0000000..55dbfbc
+--- /dev/null
++++ b/docs/STORE_ROLLOUT.md
+@@ -0,0 +1,24 @@
++# 店舗オープンの仕組み（西船橋本店 → 葛西 → 千葉）
++
++## 公開導線の正本
++
++`src/lib/hitoduma/public-areas.ts`
++
++| 枠 | いま | オープン後 |
++|----|------|------------|
++| 本店 | 西船橋 | そのまま |
++| 展開 | 葛西 | そのまま |
++| 次枠 | 千葉 `coming_soon` | `status: 'open'` に変更 |
++| サブ | 錦糸町・幕張・市川 | 必要なら整理 |
++
++## 千葉店を本オープンする手順
++
++1. CRM `stores` に行追加（例: `code = hmitsu_chiba`）
++2. `src/lib/hitoduma/hitoduma-store.ts` の `HITODUMA_PAGE_TO_STORE_CODE.chiba` を追加
++3. `src/lib/crm/resolve-hitoduma-store.ts` に同じ code → store_id
++4. `public-areas.ts` の `NEXT_OPEN_AREA.status` を `'open'` に
++5. `/chiba` を coming-soon から nishifuna 型の通常ページへ差し替え
++6. `CtaBar` の `RESERVE_STORES` に千葉を追加
++7. メタ文言・sitemap 優先度を最終確認
++
++錦糸町ページ（`/kinshicho`）は URL 互換のため残し、メイン導線からは外済み。
+diff --git a/src/app/chiba/page.tsx b/src/app/chiba/page.tsx
+index 7b5ffca..5f64075 100644
+--- a/src/app/chiba/page.tsx
++++ b/src/app/chiba/page.tsx
+@@ -58,7 +58,7 @@ export default function ChibaComingSoonPage() {
+           <p className="text-[#78716c] text-sm tracking-wider leading-relaxed max-w-md mx-auto">
+             人妻の蜜 千葉店は、ただいまオープン準備中です。
+             <br />
+-            オープン次第、出勤・在籍情報をこちらで公開します。
++            西船橋本店・葛西に続く、次の拠点として公開予定です。
+           </p>
+         </div>
+       </section>
+@@ -71,11 +71,10 @@ export default function ChibaComingSoonPage() {
+           <p className="text-sm text-[#1c1917] tracking-wider mb-6" style={{ fontFamily: serif }}>
+             まずはこちらのエリアをご利用ください
+           </p>
+-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
++          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+             {[
+-              { href: '/nishifuna', label: '西船橋' },
++              { href: '/nishifuna', label: '西船橋本店' },
+               { href: '/kasai', label: '葛西' },
+-              { href: '/kinshicho', label: '錦糸町' },
+             ].map((area) => (
+               <Link
+                 key={area.href}
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index b554d08..ba5e291 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -27,9 +27,9 @@ const notoSans = Noto_Sans_JP({
+ 
+ export async function generateMetadata(): Promise<Metadata> {
+   const brand = await getBrand(SLUG)
+-  const siteTitle = '【公式】人妻の蜜（ひとづまのみつ）| 西船橋・葛西・錦糸町のデリヘル'
++  const siteTitle = '【公式】人妻の蜜（ひとづまのみつ）| 西船橋本店・葛西・千葉'
+   const siteDescription =
+-    '西船橋・葛西・錦糸町で人妻・熟女デリヘルをお探しなら「人妻の蜜」。厳選キャストが極上の癒やしをお届け。出勤情報・写メ日記も毎日更新。'
++    '西船橋本店を拠点に、葛西エリアへ展開する人妻・熟女デリヘル「人妻の蜜」。千葉店もオープン準備中。出勤情報・写メ日記を毎日更新。'
+   return {
+     metadataBase: new URL(SITE_URL),
+     title: {
+@@ -37,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
+       default: siteTitle,
+     },
+     description: siteDescription,
+-    keywords: ['デリヘル', '人妻', '熟女', '西船橋', '葛西', '錦糸町', '市川', '幕張', '千葉', '出張'],
++    keywords: ['デリヘル', '人妻', '熟女', '西船橋', '葛西', '千葉', '市川', '幕張', '出張'],
+     alternates: {
+       canonical: SITE_URL,
+     },
+diff --git a/src/app/page.tsx b/src/app/page.tsx
+index 4dd7042..e2f734e 100644
+--- a/src/app/page.tsx
++++ b/src/app/page.tsx
+@@ -2,28 +2,26 @@ import Link from 'next/link'
+ import { getBrand } from '@/lib/brand/get-brand'
+ import { getTodaySchedule, getDiariesByBrand } from '@/lib/brand/brand-queries'
+ import { HITODUMA_DEFAULT_STORE_CODE } from '@/lib/hitoduma/hitoduma-store'
++import {
++  FLAGSHIP_AREA,
++  NEXT_OPEN_AREA,
++  PRIMARY_AREAS,
++  isComingSoon,
++} from '@/lib/hitoduma/public-areas'
+ import type { Diary } from '@/lib/brand/brand-queries'
+ import ScheduleSection from './components/ScheduleSection'
+ import StoreAreaNav from '@/components/StoreAreaNav'
+ import OtherAreaLinks from '@/components/OtherAreaLinks'
+-import WaitLocationPin from '@/components/WaitLocationPin'
+ 
+ export const revalidate = 60
+ 
+ const SLUG = 'hitomitsu'
+ const serif = "var(--font-noto-serif), 'Noto Serif JP', serif"
+ 
+-// ============================================
+-// サブコンポーネント
+-// ============================================
+-
+ function SectionHeading({ children }: { children: React.ReactNode }) {
+   return (
+     <div className="text-center mb-10">
+-      <h3
+-        className="text-sm tracking-[0.2em] text-[#1c1917] mb-3"
+-        style={{ fontFamily: serif }}
+-      >
++      <h3 className="text-sm tracking-[0.2em] text-[#1c1917] mb-3" style={{ fontFamily: serif }}>
+         {children}
+       </h3>
+       <div className="w-10 h-px bg-[#b8860b] mx-auto" />
+@@ -42,11 +40,7 @@ function DiaryCard({ diary }: { diary: Diary }) {
+     <div className="bg-white rounded-lg overflow-hidden shadow-sm hover:shadow-md transition">
+       <div className="aspect-square bg-[#f5f5f4] flex items-center justify-center overflow-hidden">
+         {imageUrl ? (
+-          <img
+-            src={imageUrl}
+-            alt={diary.title}
+-            className="w-full h-full object-cover"
+-          />
++          <img src={imageUrl} alt={diary.title} className="w-full h-full object-cover" />
+         ) : (
+           <span className="text-2xl opacity-15">📝</span>
+         )}
+@@ -65,10 +59,6 @@ function DiaryCard({ diary }: { diary: Diary }) {
+   )
+ }
+ 
+-// ============================================
+-// メインページ
+-// ============================================
+-
+ export default async function MitsuPage() {
+   const [brand, schedules, diaries] = await Promise.all([
+     getBrand(SLUG),
+@@ -76,14 +66,13 @@ export default async function MitsuPage() {
+     getDiariesByBrand({ limit: 8, forceSlug: SLUG }),
+   ])
+ 
+-  const taglineRaw = brand.site_tagline || '大人の極上癒やし'
+   const tagline = '優しい、性の解放を。'
+ 
+   const jsonLd = {
+     '@context': 'https://schema.org',
+     '@type': 'LocalBusiness',
+     name: '人妻の蜜',
+-    description: brand.description || tagline || '甘い誘惑…',
++    description: brand.description || tagline,
+     url: 'https://h-mitsu.com',
+     telephone: brand.phone || undefined,
+     address: {
+@@ -92,7 +81,7 @@ export default async function MitsuPage() {
+       addressRegion: '千葉県',
+       addressCountry: 'JP',
+     },
+-    areaServed: ['西船橋', '葛西', '錦糸町', '幕張', '市川', '千葉'],
++    areaServed: ['西船橋', '葛西', '千葉', '幕張', '市川'],
+     openingHours: 'Mo-Su 10:00-28:00',
+   }
+ 
+@@ -102,43 +91,64 @@ export default async function MitsuPage() {
+         type="application/ld+json"
+         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+       />
+-      {/* ===== Header ===== */}
++
+       <header className="sticky top-0 z-50 bg-white/95 backdrop-blur border-b border-[#b8860b]/30">
+-        <div className="max-w-2xl mx-auto px-4 py-4">
++        <div className="max-w-2xl mx-auto px-4 py-4 flex items-end justify-between gap-3">
+           <h1
+             className="text-lg text-[#b8860b] tracking-[0.3em] font-medium"
+             style={{ fontFamily: serif }}
+           >
+             人妻の蜜
+           </h1>
++          <p className="text-[10px] text-[#a8a29e] tracking-wider shrink-0 pb-0.5">
++            西船橋本店 · 葛西 · 千葉準備中
++          </p>
+         </div>
+       </header>
+ 
+       <StoreAreaNav />
+ 
+-      {/* ===== Hero ===== */}
+-      <section className="py-20 px-4 text-center">
+-        <p className="text-[#b8860b] text-[10px] tracking-[0.5em] mb-8 uppercase">
+-          Delivery Health
+-        </p>
+-        <h2
+-          className="text-3xl md:text-4xl font-medium tracking-[0.3em] text-[#1c1917] mb-6"
+-          style={{ fontFamily: serif }}
+-        >
+-          人妻の蜜
+-        </h2>
+-        <div className="w-12 h-px bg-[#b8860b] mx-auto mb-6" />
+-        <p className="text-[#78716c] text-sm tracking-wider leading-relaxed">
+-          {tagline}
+-        </p>
+-        {brand.area && (
+-          <p className="text-[#a8a29e] text-xs mt-3 tracking-wider">{brand.area}</p>
+-        )}
+-
+-        {/* 下に出勤情報セクションがあるため、ここでは導線を置かない */}
++      {/* Hero: ブランド＋本店の位置づけだけ（出勤は次セクション） */}
++      <section className="relative overflow-hidden">
++        <div
++          className="absolute inset-0 pointer-events-none"
++          style={{
++            background:
++              'radial-gradient(ellipse 90% 70% at 50% -10%, rgba(184,134,11,0.12), transparent 55%), linear-gradient(180deg, #fffaf2 0%, #ffffff 70%)',
++          }}
++        />
++        <div className="relative py-16 px-4 text-center max-w-2xl mx-auto">
++          <p className="text-[#b8860b] text-[10px] tracking-[0.5em] mb-6 uppercase">Delivery Health</p>
++          <h2
++            className="text-3xl md:text-4xl font-medium tracking-[0.3em] text-[#1c1917] mb-5"
++            style={{ fontFamily: serif }}
++          >
++            人妻の蜜
++          </h2>
++          <div className="w-12 h-px bg-[#b8860b] mx-auto mb-6" />
++          <p className="text-[#78716c] text-sm tracking-wider leading-relaxed mb-4">{tagline}</p>
++          <p className="text-[#a8a29e] text-xs tracking-wider leading-relaxed max-w-md mx-auto">
++            西船橋を本店に、葛西エリアへ展開中。
++            <br />
++            次は千葉店のオープンを準備しています。
++          </p>
++          <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
++            <Link
++              href={FLAGSHIP_AREA.href}
++              className="inline-block bg-[#b8860b] text-white text-[11px] px-6 py-3 tracking-[0.18em] hover:bg-[#a07508] transition"
++            >
++              西船橋本店の出勤を見る
++            </Link>
++            <Link
++              href="/system"
++              className="inline-block border border-[#b8860b]/35 text-[#b8860b] text-[11px] px-6 py-3 tracking-[0.18em] hover:bg-[#b8860b]/5 transition"
++            >
++              ご利用案内
++            </Link>
++          </div>
++        </div>
+       </section>
+ 
+-      {/* ===== 出勤情報（日付切り替え対応） ===== */}
+       <ScheduleSection
+         brandId={brand.id}
+         initialSchedules={schedules}
+@@ -146,7 +156,93 @@ export default async function MitsuPage() {
+         hitodumaStore={HITODUMA_DEFAULT_STORE_CODE}
+       />
+ 
+-      {/* ===== 写メ日記 ===== */}
++      {/* 店舗構成（本店を大きく、葛西・千葉を並べる） */}
++      <section className="py-16 bg-[#fafaf9]">
++        <div className="max-w-2xl mx-auto px-4">
++          <SectionHeading>店舗・エリア</SectionHeading>
++          <p className="text-center text-[#78716c] text-xs tracking-wider mb-8 leading-relaxed">
++            本店は西船橋。葛西は展開エリア、千葉店はオープン準備中です。
++          </p>
++
++          <Link
++            href={FLAGSHIP_AREA.href}
++            className="block relative overflow-hidden bg-white border border-[#b8860b]/40 rounded-xl p-6 shadow-sm hover:shadow-md transition mb-3"
++            aria-label="西船橋本店"
++          >
++            <p className="text-[10px] text-[#b8860b] tracking-[0.35em] mb-2" style={{ fontFamily: serif }}>
++              FLAGSHIP
++            </p>
++            <div className="flex items-start justify-between gap-3">
++              <div>
++                <p className="text-xl tracking-wider text-[#1c1917]" style={{ fontFamily: serif }}>
++                  西船橋本店
++                </p>
++                <p className="text-[12px] text-[#78716c] mt-2 tracking-wider leading-relaxed">
++                  出勤・在籍の基準となる本店です。まずはこちらをご覧ください。
++                </p>
++              </div>
++              <span className="shrink-0 text-[10px] tracking-wider text-white bg-[#b8860b] px-2.5 py-1">
++                本店
++              </span>
++            </div>
++            <p className="text-[11px] text-[#b8860b] mt-5 tracking-wider">出勤・在籍を見る →</p>
++          </Link>
++
++          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
++            {PRIMARY_AREAS.filter((a) => a.href !== FLAGSHIP_AREA.href).map((area) => {
++              const coming = isComingSoon(area)
++              return (
++                <Link
++                  key={area.href}
++                  href={area.href}
++                  aria-label={`${area.label}${coming ? '（準備中）' : ''}`}
++                  className={`relative overflow-hidden bg-white rounded-xl p-5 transition shadow-sm hover:shadow-md ${
++                    coming
++                      ? 'border border-[#b8860b]/45 ring-1 ring-[#b8860b]/10'
++                      : 'border border-[#b8860b]/20'
++                  }`}
++                >
++                  {coming ? (
++                    <span
++                      className="pointer-events-none absolute -right-10 top-5 w-40 rotate-45 bg-gradient-to-r from-[#b8860b] to-[#d4a84b] py-1 text-center text-[9px] font-bold tracking-[0.35em] text-white shadow-sm"
++                      aria-hidden
++                    >
++                      COMING SOON
++                    </span>
++                  ) : null}
++                  <p className="text-[10px] text-[#b8860b] tracking-[0.3em] mb-2" style={{ fontFamily: serif }}>
++                    {coming ? 'NEXT OPEN' : 'AREA'}
++                  </p>
++                  <p className="text-base font-medium tracking-wider text-[#1c1917]" style={{ fontFamily: serif }}>
++                    {area.label}
++                    {coming ? '店' : ''}
++                  </p>
++                  <p className="text-[11px] text-[#78716c] mt-2 tracking-wider">{area.shortDesc}</p>
++                  <p className="text-[11px] text-[#b8860b] mt-4 tracking-wider">
++                    {coming ? '準備状況を見る →' : '見る →'}
++                  </p>
++                </Link>
++              )
++            })}
++          </div>
++
++          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
++            <Link
++              href="/schedule"
++              className="inline-block border border-[#b8860b]/30 text-[#b8860b] text-xs px-8 py-3 tracking-[0.15em] hover:bg-[#b8860b]/5 transition"
++            >
++              出勤情報（総合）
++            </Link>
++            <Link
++              href={NEXT_OPEN_AREA.href}
++              className="inline-block border border-[#b8860b]/30 text-[#b8860b] text-xs px-8 py-3 tracking-[0.15em] hover:bg-[#b8860b]/5 transition"
++            >
++              千葉店について
++            </Link>
++          </div>
++        </div>
++      </section>
++
+       <section className="py-16">
+         <div className="max-w-2xl mx-auto px-4">
+           <SectionHeading>写メ日記</SectionHeading>
+@@ -172,134 +268,20 @@ export default async function MitsuPage() {
+         </div>
+       </section>
+ 
+-      {/* ===== エリア別入口（トップはダイジェストに徹する） ===== */}
+-      <section className="py-16 bg-[#fafaf9]">
+-        <div className="max-w-2xl mx-auto px-4">
+-          <SectionHeading>エリアを選ぶ</SectionHeading>
+-          <p className="text-center text-[#78716c] text-xs tracking-wider mb-8">
+-            在籍・出勤情報は各店舗ページでご確認ください。
+-          </p>
+-
+-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+-            {[
+-              {
+-                href: '/nishifuna',
+-                title: '西船橋',
+-                desc: '西船橋店の出勤情報',
+-              },
+-              {
+-                href: '/kasai',
+-                title: '葛西',
+-                desc: '葛西店の出勤情報',
+-              },
+-              {
+-                href: '/kinshicho',
+-                title: '錦糸町',
+-                desc: '錦糸町店の出勤情報',
+-                highlight: true,
+-                ribbonText: 'PRE OPEN',
+-                badge: 'プレオープン',
+-              },
+-            ].map((a) => (
+-              <Link
+-                key={a.href}
+-                href={a.href}
+-                aria-label={`${a.title}（${a.desc}）`}
+-                className={`relative overflow-hidden bg-white rounded-xl shadow-sm hover:shadow-md transition p-5 ${
+-                  a.highlight
+-                    ? 'border border-[#b8860b]/45 ring-1 ring-[#b8860b]/15'
+-                    : 'border border-[#b8860b]/20'
+-                }`}
+-              >
+-                {a.ribbonText ? (
+-                  <span
+-                    className="pointer-events-none absolute -right-10 top-5 w-40 rotate-45 bg-gradient-to-r from-[#b8860b] to-[#d4a84b] py-1 text-center text-[9px] font-bold tracking-[0.35em] text-white shadow-sm"
+-                    aria-hidden
+-                  >
+-                    {a.ribbonText}
+-                  </span>
+-                ) : null}
+-                <p className="text-xs text-[#b8860b] tracking-[0.25em] mb-2" style={{ fontFamily: serif }}>
+-                  AREA
+-                </p>
+-                <div className="flex items-start justify-between gap-3">
+-                  <p className="text-base font-medium tracking-wider text-[#1c1917]" style={{ fontFamily: serif }}>
+-                    {a.title}
+-                  </p>
+-                  {a.badge ? (
+-                    <span className="shrink-0 rounded-full border border-[#b8860b]/35 bg-[#b8860b]/10 px-2 py-0.5 text-[9px] font-semibold tracking-wider text-[#8a6a1d]">
+-                      {a.badge}
+-                    </span>
+-                  ) : null}
+-                </div>
+-                <p className="text-[11px] text-[#78716c] mt-2 tracking-wider">{a.desc}</p>
+-                <p className="text-[11px] text-[#b8860b] mt-4 tracking-wider">見る →</p>
+-              </Link>
+-            ))}
+-          </div>
+-
+-          <Link
+-            href="/chiba"
+-            className="mt-3 flex items-center justify-between gap-3 bg-white border border-dashed border-[#b8860b]/40 rounded-xl p-5 hover:border-[#b8860b]/70 hover:shadow-sm transition"
+-            aria-label="千葉店（準備中）"
+-          >
+-            <div>
+-              <p className="text-[10px] text-[#b8860b] tracking-[0.3em] mb-1" style={{ fontFamily: serif }}>
+-                COMING SOON
+-              </p>
+-              <p className="text-base font-medium tracking-wider text-[#1c1917]" style={{ fontFamily: serif }}>
+-                千葉店
+-              </p>
+-              <p className="text-[11px] text-[#78716c] mt-1.5 tracking-wider">
+-                オープン準備中。詳細はこちら
+-              </p>
+-            </div>
+-            <span className="shrink-0 text-[10px] tracking-wider text-[#8a6a1d] border border-[#b8860b]/30 bg-[#b8860b]/8 px-2.5 py-1">
+-              準備中
+-            </span>
+-          </Link>
+-
+-          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
+-            <Link
+-              href="/schedule"
+-              className="inline-block border border-[#b8860b]/30 text-[#b8860b] text-xs px-8 py-3 tracking-[0.15em] hover:bg-[#b8860b]/5 transition"
+-            >
+-              出勤情報（総合）を見る
+-            </Link>
+-            <Link
+-              href="/system"
+-              className="inline-block border border-[#b8860b]/30 text-[#b8860b] text-xs px-8 py-3 tracking-[0.15em] hover:bg-[#b8860b]/5 transition"
+-            >
+-              ご利用案内・FAQ
+-            </Link>
+-          </div>
+-        </div>
+-      </section>
+-
+-      {/* ===== Footer ===== */}
+       <footer className="bg-[#fafaf9] border-t border-[#b8860b]/10">
+         <div className="w-full max-w-xs mx-auto px-4 py-16 text-center">
+-          <p
+-            className="text-base text-[#b8860b] tracking-[0.3em] mb-4"
+-            style={{ fontFamily: serif }}
+-          >
++          <p className="text-base text-[#b8860b] tracking-[0.3em] mb-4" style={{ fontFamily: serif }}>
+             人妻の蜜
+           </p>
+           <div className="w-8 h-px bg-[#b8860b]/40 mx-auto mb-6" />
+           <div className="text-[#78716c] text-xs space-y-1.5 tracking-wider">
+-            {brand.area && <p>{brand.area}</p>}
++            <p>西船橋本店 · 葛西 · 千葉店準備中</p>
+             <p>営業時間: 10:00 - 翌4:00</p>
+           </div>
+           <p className="text-[11px] text-[#78716c] mt-5">
+             <Link href="/system" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+               ご利用案内
+             </Link>
+-            <span className="mx-2 text-[#d6d3d1]" aria-hidden>
+-              ·
+-            </span>
+-            <Link href="/chiba" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+-              千葉店（準備中）
+-            </Link>
+           </p>
+           <OtherAreaLinks />
+           <p className="text-[#a8a29e] text-[10px] mt-10">
+@@ -307,9 +289,6 @@ export default async function MitsuPage() {
+           </p>
+         </div>
+       </footer>
+-
+-      {/* Sticky Footer is now handled by CtaBar component in layout.tsx */}
+     </main>
+   )
+ }
+-
+diff --git a/src/app/sitemap.ts b/src/app/sitemap.ts
+index e6596fc..b66e542 100644
+--- a/src/app/sitemap.ts
++++ b/src/app/sitemap.ts
+@@ -26,8 +26,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
+     {
+       url: `${baseUrl}/kinshicho`,
+       lastModified: now,
+-      changeFrequency: 'daily',
+-      priority: 0.9,
++      changeFrequency: 'weekly',
++      priority: 0.4,
+     },
+     {
+       url: `${baseUrl}/cast`,
+@@ -51,19 +51,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
+       url: `${baseUrl}/makuhari`,
+       lastModified: now,
+       changeFrequency: 'weekly',
+-      priority: 0.6,
++      priority: 0.5,
+     },
+     {
+       url: `${baseUrl}/ichikawa`,
+       lastModified: now,
+       changeFrequency: 'weekly',
+-      priority: 0.6,
++      priority: 0.5,
+     },
+     {
+       url: `${baseUrl}/chiba`,
+       lastModified: now,
+       changeFrequency: 'weekly',
+-      priority: 0.5,
++      priority: 0.8,
+     },
+     {
+       url: `${baseUrl}/system`,
+diff --git a/src/app/system/page.tsx b/src/app/system/page.tsx
+index c2331a7..47de508 100644
+--- a/src/app/system/page.tsx
++++ b/src/app/system/page.tsx
+@@ -59,7 +59,7 @@ const FAQ = [
+   },
+   {
+     q: 'どのくらいで来てもらえますか？',
+-    a: '西船橋・葛西・錦糸町周辺であれば、出勤状況により短時間でのご案内が可能な場合があります。最新の出勤は各エリアページでご確認ください。',
++    a: '西船橋本店・葛西周辺であれば、出勤状況により短時間でのご案内が可能な場合があります。最新の出勤は各エリアページでご確認ください。',
+   },
+   {
+     q: '領収書は発行できますか？',
+@@ -110,11 +110,11 @@ export default function SystemPage() {
+           ご利用案内
+         </h2>
+         <div className="w-12 h-px bg-[#b8860b] mx-auto mb-6" />
+-        <p className="text-[#78716c] text-sm tracking-wider leading-relaxed max-w-md mx-auto">
+-          人妻の蜜は西船橋・葛西・錦糸町を中心に出張するデリバリーヘルスです。
+-          <br />
+-          お電話一本で、その日の出勤からご案内までお手伝いします。
+-        </p>
++          <p className="text-[#78716c] text-sm tracking-wider leading-relaxed max-w-md mx-auto">
++            人妻の蜜は西船橋本店を拠点に、葛西エリアへ展開するデリバリーヘルスです。
++            <br />
++            千葉店もオープン準備中。お電話一本でご案内します。
++          </p>
+       </section>
+ 
+       <section className="px-4 pb-14">
+@@ -148,7 +148,7 @@ export default function SystemPage() {
+           <dl className="bg-white border border-[#b8860b]/15 rounded-xl divide-y divide-[#e7e5e4]">
+             {[
+               ['営業時間', '10:00 〜 翌4:00（年中無休）'],
+-              ['対応エリア', '西船橋・葛西・錦糸町（幕張・市川へも出張可）'],
++              ['対応エリア', '西船橋本店・葛西（千葉店準備中／幕張・市川へも出張可）'],
+               ['電話予約', PHONE_DISPLAY],
+               ['受付', '電話 / WEB予約（会員） / サイトからの予約フォーム'],
+             ].map(([dt, dd]) => (
+diff --git a/src/components/OtherAreaLinks.tsx b/src/components/OtherAreaLinks.tsx
+index f777a37..cc5463b 100644
+--- a/src/components/OtherAreaLinks.tsx
++++ b/src/components/OtherAreaLinks.tsx
+@@ -1,12 +1,13 @@
+ import Link from 'next/link'
++import { SECONDARY_LINK_AREAS } from '@/lib/hitoduma/public-areas'
+ 
+ /**
+- * メインタブから外した出張エリア・案内ページ（SEO用テキストリンク）
++ * メイン導線から外したエリア・案内（SEO用テキストリンク）
+  */
+ export default function OtherAreaLinks() {
+   return (
+     <div className="text-center pt-2">
+-      <p className="text-[10px] text-[#a8a29e] tracking-wider mb-2">リンク</p>
++      <p className="text-[10px] text-[#a8a29e] tracking-wider mb-2">その他のエリア・案内</p>
+       <p className="text-[11px] text-[#78716c]">
+         <Link href="/system" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+           ご利用案内
+@@ -17,24 +18,16 @@ export default function OtherAreaLinks() {
+         <Link href="/recruit" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+           求人情報
+         </Link>
+-        <span className="mx-2 text-[#d6d3d1]" aria-hidden>
+-          ·
+-        </span>
+-        <Link href="/makuhari" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+-          幕張
+-        </Link>
+-        <span className="mx-2 text-[#d6d3d1]" aria-hidden>
+-          ·
+-        </span>
+-        <Link href="/ichikawa" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+-          市川
+-        </Link>
+-        <span className="mx-2 text-[#d6d3d1]" aria-hidden>
+-          ·
+-        </span>
+-        <Link href="/chiba" className="hover:text-[#b8860b] underline-offset-2 hover:underline">
+-          千葉店
+-        </Link>
++        {SECONDARY_LINK_AREAS.map((area) => (
++          <span key={area.href}>
++            <span className="mx-2 text-[#d6d3d1]" aria-hidden>
++              ·
++            </span>
++            <Link href={area.href} className="hover:text-[#b8860b] underline-offset-2 hover:underline">
++              {area.label}
++            </Link>
++          </span>
++        ))}
+       </p>
+     </div>
+   )
+diff --git a/src/components/StoreAreaNav.tsx b/src/components/StoreAreaNav.tsx
+index afce799..b133f98 100644
+--- a/src/components/StoreAreaNav.tsx
++++ b/src/components/StoreAreaNav.tsx
+@@ -2,43 +2,11 @@
+ 
+ import Link from 'next/link'
+ import { usePathname } from 'next/navigation'
+-
+-type AreaTab = {
+-  href: '/nishifuna' | '/kasai' | '/kinshicho'
+-  label: string
+-}
+-
+-const MAIN_AREAS: AreaTab[] = [
+-  { href: '/nishifuna', label: '西船橋' },
+-  { href: '/kasai', label: '葛西' },
+-  { href: '/kinshicho', label: '錦糸町' },
+-]
+-
+-function SakuraPetalIcon({ className }: { className?: string }) {
+-  return (
+-    <svg
+-      viewBox="0 0 24 24"
+-      className={className}
+-      fill="none"
+-      xmlns="http://www.w3.org/2000/svg"
+-      aria-hidden
+-    >
+-      <path
+-        d="M16.9 3.7c-3.3 1.1-5.4 3.2-6.5 6.5-1.1 3.3-3.2 5.4-6.5 6.5 3.3 1.1 5.4 3.2 6.5 6.5 1.1-3.3 3.2-5.4 6.5-6.5 3.3-1.1 5.4-3.2 6.5-6.5-3.3-1.1-5.4-3.2-6.5-6.5Z"
+-        fill="currentColor"
+-        opacity="0.95"
+-      />
+-      <path
+-        d="M12 10.2c.4.8.8 1.5 1.4 2.1.6.6 1.3 1 2.1 1.4-.8.4-1.5.8-2.1 1.4-.6.6-1 1.3-1.4 2.1-.4-.8-.8-1.5-1.4-2.1-.6-.6-1.3-1-2.1-1.4.8-.4 1.5-.8 2.1-1.4.6-.6 1-1.3 1.4-2.1Z"
+-        fill="currentColor"
+-        opacity="0.35"
+-      />
+-    </svg>
+-  )
+-}
++import { PRIMARY_AREAS, isComingSoon } from '@/lib/hitoduma/public-areas'
+ 
+ /**
+- * メイン3エリアのみ（幕張・市川など出張ページは含めない）
++ * メイン3枠: 西船橋（本店）・葛西・千葉
++ * 錦糸町はフッター側へ移動
+  */
+ export default function StoreAreaNav() {
+   const pathname = usePathname()
+@@ -46,10 +14,12 @@ export default function StoreAreaNav() {
+   return (
+     <nav className="border-b border-[#e7e5e4] bg-white px-2 py-2" aria-label="エリア別出勤情報">
+       <div className="max-w-2xl mx-auto grid grid-cols-3 rounded-lg overflow-hidden border border-[#b8860b]/25 divide-x divide-[#b8860b]/15 shadow-sm">
+-        {MAIN_AREAS.map(({ href, label }) => {
++        {PRIMARY_AREAS.map((area) => {
++          const { href, label } = area
+           const isActive =
+             pathname === href || pathname === `${href}/` || pathname?.startsWith(`${href}/`)
+-          const isKinshicho = href === '/kinshicho'
++          const coming = isComingSoon(area)
++          const isFlagship = href === '/nishifuna'
+ 
+           return (
+             <Link
+@@ -57,31 +27,34 @@ export default function StoreAreaNav() {
+               href={href}
+               className={[
+                 'relative text-center py-3 text-xs font-semibold tracking-wider transition-colors',
+-                // keep 3 equal panels; only minimal emphasis for active
+-                isKinshicho
++                coming
+                   ? 'bg-gradient-to-br from-[#fbf7ee] via-[#f2e6cc] to-[#fffaf2] text-[#b8860b] hover:brightness-[0.99]'
+                   : 'bg-white text-[#78716c] hover:bg-[#b8860b]/8 hover:text-[#1c1917]',
+-                isActive && isKinshicho ? 'ring-1 ring-inset ring-[#b8860b]/25' : '',
+-                isActive && !isKinshicho ? 'text-[#b8860b]' : '',
++                isActive && coming ? 'ring-1 ring-inset ring-[#b8860b]/25' : '',
++                isActive && !coming ? 'text-[#b8860b]' : '',
++                isFlagship && !isActive ? 'text-[#44403c]' : '',
+               ].join(' ')}
+             >
+-              <span className="flex items-center justify-center gap-1.5 leading-none">
+-                {isKinshicho ? (
+-                  <SakuraPetalIcon className="h-3.5 w-3.5 text-[#b8860b]" />
+-                ) : null}
++              <span className="flex flex-col items-center justify-center gap-0.5 leading-none">
+                 <span
+-                  className={isKinshicho ? 'text-[13px] font-semibold tracking-[0.22em]' : undefined}
++                  className={coming ? 'text-[13px] font-semibold tracking-[0.18em]' : undefined}
+                   style={
+-                    isKinshicho
++                    coming
+                       ? { fontFamily: "var(--font-noto-sans), 'Noto Sans JP', sans-serif" }
+                       : undefined
+                   }
+                 >
+                   {label}
+                 </span>
++                {isFlagship ? (
++                  <span className="text-[9px] font-medium tracking-wider text-[#b8860b]/80">本店</span>
++                ) : null}
++                {coming ? (
++                  <span className="text-[9px] font-medium tracking-wider text-[#8a6a1d]">準備中</span>
++                ) : null}
+               </span>
+ 
+-              {isActive && !isKinshicho ? (
++              {isActive && !coming ? (
+                 <span
+                   className="pointer-events-none absolute inset-x-3 bottom-1 h-[2px] rounded-full bg-[#b8860b]/55"
+                   aria-hidden
+diff --git a/src/lib/hitoduma/public-areas.ts b/src/lib/hitoduma/public-areas.ts
+new file mode 100644
+index 0000000..2639357
+--- /dev/null
++++ b/src/lib/hitoduma/public-areas.ts
+@@ -0,0 +1,82 @@
++/**
++ * 公式サイトの公開エリア構成（見た目・導線の正本）
++ *
++ * CRM の stores.code とは別レイヤ。
++ * 千葉店オープン時は NEXT_OPEN.status を 'open' にし、
++ * hitoduma-store / resolve-hitoduma-store / CtaBar に code を足す。
++ */
++
++export type PublicAreaStatus = 'open' | 'coming_soon' | 'legacy'
++
++export type PublicArea = {
++  href: '/nishifuna' | '/kasai' | '/chiba' | '/kinshicho' | '/makuhari' | '/ichikawa'
++  label: string
++  shortDesc: string
++  status: PublicAreaStatus
++  /** トップのメイン枠に出すか */
++  primary: boolean
++}
++
++/** 本店 */
++export const FLAGSHIP_AREA: PublicArea = {
++  href: '/nishifuna',
++  label: '西船橋',
++  shortDesc: '本店。出勤・在籍の基準エリア',
++  status: 'open',
++  primary: true,
++}
++
++/** 展開中エリア（オマケではなく正規の2号だが、トップでは本店の次） */
++export const SECONDARY_AREAS: PublicArea[] = [
++  {
++    href: '/kasai',
++    label: '葛西',
++    shortDesc: '葛西エリアへの出張・ご案内',
++    status: 'open',
++    primary: true,
++  },
++]
++
++/**
++ * 次のオープン枠（旧・錦糸町プレオープンの代わり）
++ * オープン後: status を 'open' に変更し、CRM code を接続する
++ */
++export const NEXT_OPEN_AREA: PublicArea = {
++  href: '/chiba',
++  label: '千葉',
++  shortDesc: '千葉店オープン準備中',
++  status: 'coming_soon',
++  primary: true,
++}
++
++/** メインタブ・トップ3枠（順序固定） */
++export const PRIMARY_AREAS: PublicArea[] = [FLAGSHIP_AREA, ...SECONDARY_AREAS, NEXT_OPEN_AREA]
++
++/** フッター等のサブリンク（メインから外したエリア） */
++export const SECONDARY_LINK_AREAS: PublicArea[] = [
++  {
++    href: '/kinshicho',
++    label: '錦糸町',
++    shortDesc: '錦糸町エリア',
++    status: 'legacy',
++    primary: false,
++  },
++  {
++    href: '/makuhari',
++    label: '幕張',
++    shortDesc: '幕張エリア',
++    status: 'open',
++    primary: false,
++  },
++  {
++    href: '/ichikawa',
++    label: '市川',
++    shortDesc: '市川エリア',
++    status: 'open',
++    primary: false,
++  },
++]
++
++export function isComingSoon(area: PublicArea): boolean {
++  return area.status === 'coming_soon'
++}
 -- 
 2.43.0
 
