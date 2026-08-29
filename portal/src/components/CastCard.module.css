@@ -1,0 +1,37 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+.photo {
+  aspect-ratio: 3 / 4;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.35), transparent 50%),
+    linear-gradient(200deg, var(--mist), var(--stone));
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  color: var(--muted);
+  transition: transform 0.35s ease, box-shadow 0.35s ease;
+}
+.card:hover .photo {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 28px rgba(40, 28, 22, 0.12);
+}
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.meta strong {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: 0.08em;
+}

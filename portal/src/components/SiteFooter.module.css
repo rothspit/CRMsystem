@@ -1,0 +1,30 @@
+.footer {
+  margin-top: 4rem;
+  border-top: 1px solid var(--line);
+}
+.inner {
+  max-width: var(--max);
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+  display: grid;
+  gap: 1rem;
+}
+.brand {
+  letter-spacing: 0.14em;
+}
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  opacity: 0.7;
+}
+.links a:hover {
+  text-decoration: underline;
+}
+.note {
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
