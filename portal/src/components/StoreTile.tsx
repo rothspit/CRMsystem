@@ -2,13 +2,28 @@ import Link from "next/link";
 import type { Store } from "@/lib/types";
 import styles from "./StoreTile.module.css";
 
-export function StoreTile({ store }: { store: Store }) {
+export function StoreTile({
+  store,
+  featured = false,
+}: {
+  store: Store;
+  featured?: boolean;
+}) {
+  const badge =
+    store.status === "coming_soon"
+      ? "COMING SOON"
+      : store.role === "flagship"
+        ? "本店"
+        : store.isNew
+          ? "NEW OPEN"
+          : null;
+
   return (
     <Link
       href={`/stores/${store.slug}`}
-      className={`${styles.tile} ${store.isNew ? styles.isNew : ""}`}
+      className={`${styles.tile} ${featured ? styles.featured : ""} ${store.isNew ? styles.isNew : ""}`}
     >
-      {store.isNew ? <span className={styles.badge}>NEW OPEN</span> : null}
+      {badge ? <span className={styles.badge}>{badge}</span> : null}
       <strong>{store.name}</strong>
       <span className={styles.area}>{store.area}</span>
       <span className={styles.blurb}>{store.blurb}</span>

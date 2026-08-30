@@ -46,7 +46,7 @@ export default async function DiaryDetailPage({ params }: Props) {
               {"）"}
             </>
           ) : null}
-          {" ｜ via ヘブン転送"}
+          {" ｜ via ヘブン同時投稿"}
         </p>
         <h1>{diary.title}</h1>
         {diary.images.length > 0 ? (

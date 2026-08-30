@@ -6,7 +6,8 @@
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:inbound": "npx --yes tsx scripts/test-inbound.ts"
   },
   "dependencies": {
     "react": "19.1.0",

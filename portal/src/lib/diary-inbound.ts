@@ -1,40 +1,23 @@
-import { getCastByInboundLocal } from "./seed";
 import { appendDiary } from "./diary-store";
+import {
+  extractImageUrlsFromHtml,
+  resolveInboundCast,
+  stripHtml,
+  titleFrom,
+  type InboundPayload,
+} from "./diary-match";
 import type { Diary } from "./types";
 
-export type InboundPayload = {
-  to: string;
-  subject?: string;
-  text?: string;
-  html?: string;
-  imageUrls?: string[];
-  postedAt?: string;
-  secret?: string;
-};
-
-function extractLocalPart(to: string): string {
-  const addr = to.trim().toLowerCase();
-  const withoutAngle = addr.replace(/^.*</, "").replace(/>.*$/, "");
-  return withoutAngle.split("@")[0] ?? withoutAngle;
-}
-
-function stripHtml(html: string): string {
-  return html
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/p>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .trim();
-}
-
-function titleFrom(subject: string | undefined, body: string): string {
-  if (subject?.trim() && !/^re:/i.test(subject)) return subject.trim().slice(0, 80);
-  const first = body.split(/\n/).map((l) => l.trim()).find(Boolean);
-  return (first ?? "写メ日記").slice(0, 40);
-}
+export type { InboundPayload } from "./diary-match";
+export {
+  extractImageUrlsFromHtml,
+  extractLocalPart,
+  extractLocalParts,
+  matchCastByName,
+  resolveInboundCast,
+  stripHtml,
+  titleFrom,
+} from "./diary-match";
 
 export async function ingestHeavenDiary(
   payload: InboundPayload,
@@ -44,10 +27,13 @@ export async function ingestHeavenDiary(
     return { ok: false, error: "unauthorized", status: 401 };
   }
 
-  const local = extractLocalPart(payload.to);
-  const cast = getCastByInboundLocal(local);
+  if (!payload.to?.trim()) {
+    return { ok: false, error: "to is required", status: 400 };
+  }
+
+  const cast = resolveInboundCast(payload);
   if (!cast) {
-    return { ok: false, error: `unknown inbound address: ${local}`, status: 404 };
+    return { ok: false, error: "could not match cast from address or name", status: 404 };
   }
 
   const body =
@@ -55,7 +41,10 @@ export async function ingestHeavenDiary(
     (payload.html ? stripHtml(payload.html) : "") ||
     "";
 
-  if (!body && !(payload.imageUrls && payload.imageUrls.length)) {
+  const htmlImages = payload.html ? extractImageUrlsFromHtml(payload.html) : [];
+  const images = [...(payload.imageUrls ?? []), ...htmlImages];
+
+  if (!body && images.length === 0) {
     return { ok: false, error: "empty body", status: 400 };
   }
 
@@ -65,7 +54,7 @@ export async function ingestHeavenDiary(
     storeId: cast.storeId,
     title: titleFrom(payload.subject, body),
     body: body || "（画像のみ）",
-    images: payload.imageUrls ?? [],
+    images,
     postedAt: payload.postedAt ?? new Date().toISOString(),
     source: "heaven",
     status: "published",

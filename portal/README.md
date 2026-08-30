@@ -1,6 +1,8 @@
 # 人妻の蜜 — オフィシャルポータル (MVP)
 
-千葉店オープンを見据えたマルチ店舗ポータル。写メ日記はヘブン転送受信で運用する前提。
+千葉店オープンを見据えたマルチ店舗ポータル。店舗の正本は西船橋（本店）／葛西／千葉。錦糸町はフッター互換。
+
+写メ日記はヘブンの同時投稿を受けるだけ。ヘブン側を操作する実装は持たない。詳細はリポジトリ直下の `CONCEPT.md`。
 
 ## 起動
 
@@ -12,28 +14,36 @@ npm run dev
 
 http://localhost:3000
 
+受信振り分けの確認:
+
+```bash
+npm run test:inbound
+```
+
 ## ページ
 
 | URL | 内容 |
 |-----|------|
-| `/` | ブランドTOP（店舗CTA + 日記最新） |
-| `/stores` | 店舗一覧 |
-| `/stores/shibuya` `/stores/chiba` | 店舗TOP（在籍・日記・料金・アクセス） |
+| `/` | ブランドTOP（西船橋を大きく、葛西・千葉） |
+| `/stores` | 店舗一覧（本店＋展開＋次枠） |
+| `/stores/nishifuna` `/stores/kasai` `/stores/chiba` | 店舗TOP |
+| `/stores/kinshicho` | 錦糸町（フッターから） |
 | `/cast/[id]` | 在籍詳細 + その子の日記 |
 | `/diary` | 写メ日記一覧（店舗フィルタ） |
 | `/diary/[id]` | 日記詳細 |
 | `/recruit` | 求人 |
 | `/news` | お知らせ |
 
-## 写メ日記（ヘブン転送）
+`/stores/shibuya` は西船橋へリダイレクト（旧プレースホルダ）。
 
-自前投稿UIは当面なし。ヘブンの「他サイトへの同時投稿」メールを受信して公開。
+## 写メ日記
 
-1. 在籍ごとに投稿用アドレスを発行（シード: `diary+misaki` など）
-2. ヘブン管理画面 → 在籍プロフィール → 「他サイトへの同時投稿」に登録
-3. 在籍のメールアドレスがヘブン側に登録済みであること
-4. メール受信サービス（Mailgun / SendGrid Inbound 等）から webhook
-5. **逆転送（ポータル→ヘブン）は設定しない**（重複防止）
+子はヘブンに書く。この業界の同時投稿でメールが飛ぶ。ポータルはその受け口。
+
+- 投稿UIなし
+- ポータル→ヘブンは出さない
+- ヘブン管理画面を触るコードは置かない
+- 店舗が同時投稿先に受信アドレスを足すのはいつもの運用
 
 ### 受信 API
 
@@ -43,23 +53,21 @@ http://localhost:3000
 curl -X POST http://localhost:3000/api/diary/inbound \
   -H 'Content-Type: application/json' \
   -d '{
-    "to": "diary+misaki@your-domain.com",
+    "to": "diary@your-domain.com",
+    "from": "美咲 <noreply@cityheaven.net>",
     "subject": "今日の出勤",
-    "text": "こんにちは、美咲です。",
-    "secret": "optional"
+    "text": "こんにちは、美咲です。"
   }'
 ```
 
+源氏名が From / 件名 / 本文にあれば店舗共通アドレスでも振り分ける。`diary+kasai` のような plus はポータル側の便宜。
+
 環境変数 `DIARY_INBOUND_SECRET` を設定すると `secret` 必須。
 
-受信データは `portal/data/diaries.json` に追記（ローカルMVP用。本番はDBへ置換）。
+受信データは `portal/data/diaries.json` に追記（ローカルMVP。本番はDBへ）。
 
 ## データ
 
 - `src/lib/seed.ts` — 店舗・在籍・お知らせ・初期日記
 - `src/lib/types.ts` — 型定義
-- `data/diaries.json` — 実行時の日記ストア（初回起動時にシードから生成）
-
-## ワイヤー
-
-静的ワイヤー（参考）はリポジトリ直下 `portal-wireframe/` にあります。
+- `data/diaries.json` — 実行時の日記ストア

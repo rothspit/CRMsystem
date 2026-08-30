@@ -4,7 +4,7 @@ import { CastCard } from "@/components/CastCard";
 import { DiaryItem } from "@/components/DiaryItem";
 import { SiteHeader } from "@/components/SiteHeader";
 import { listDiaries } from "@/lib/diary-store";
-import { getCastsByStore, getStoreBySlug, stores } from "@/lib/seed";
+import { formatYen, getCastsByStore, getStoreBySlug, stores } from "@/lib/seed";
 import styles from "./store.module.css";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -25,30 +25,37 @@ export default async function StorePage({ params }: Props) {
 
   const castList = getCastsByStore(store.id);
   const diaries = (await listDiaries({ storeId: store.id })).slice(0, 5);
+  const coming = store.status === "coming_soon";
 
   return (
     <>
       <SiteHeader active="/stores" />
       <div className={styles.hero}>
-        {store.isNew ? <span className={styles.badge}>NEW OPEN</span> : null}
+        {store.role === "flagship" ? <span className={styles.badge}>本店</span> : null}
+        {coming ? <span className={styles.badge}>COMING SOON</span> : null}
         <h1>{store.name}</h1>
         <p className={styles.blurb}>{store.blurb}</p>
         <div className={styles.meta}>
           <span>{store.hours}</span>
-          <span>{store.address}</span>
-          <span>TEL {store.tel}</span>
+          {store.tel ? <span>TEL {store.tel}</span> : null}
         </div>
         <div className="btnRow">
-          <a className="btn btnPrimary" href="#cast">在籍を見る</a>
-          <a className="btn" href="#diary">写メ日記</a>
-          <a className="btn" href="#price">料金</a>
+          <a className="btn btnPrimary" href="#cast">
+            在籍を見る
+          </a>
+          <a className="btn" href="#diary">
+            写メ日記
+          </a>
+          <a className="btn" href="#price">
+            料金
+          </a>
         </div>
       </div>
 
       <section className="section" id="cast">
         <div className="sectionHead">
           <h2>在籍</h2>
-          <p>クリックでプロフィール・日記へ</p>
+          <p>{coming ? "オープンメンバー（仮）" : "クリックでプロフィール・日記へ"}</p>
         </div>
         <div className="grid4">
           {castList.map((c) => (
@@ -60,7 +67,7 @@ export default async function StorePage({ params }: Props) {
       <section className="section" id="diary">
         <div className="sectionHead">
           <h2>写メ日記</h2>
-          <p>この店の在籍分（ヘブン転送）</p>
+          <p>この店の在籍分（ヘブン同時投稿）</p>
         </div>
         <div className="diaryList">
           {diaries.length ? (
@@ -74,22 +81,33 @@ export default async function StorePage({ params }: Props) {
       <section className="section" id="price">
         <div className="sectionHead">
           <h2>料金</h2>
-          <p>仮の枠。公開時に確定金額を入れます</p>
+          <p>
+            {store.courses.length
+              ? "ゴールドコース（税込）"
+              : "料金はオープン時に掲載します"}
+          </p>
         </div>
         <div className={styles.panel}>
-          <div className={styles.row}><span>60分</span><span>¥XX,000</span></div>
-          <div className={styles.row}><span>90分</span><span>¥XX,000</span></div>
-          <div className={styles.row}><span>120分</span><span>¥XX,000</span></div>
+          {store.courses.length ? (
+            store.courses.map((c) => (
+              <div key={c.label} className={styles.row}>
+                <span>{c.label}</span>
+                <span>{c.price != null ? formatYen(c.price) : "未定"}</span>
+              </div>
+            ))
+          ) : (
+            <p className="muted">コースはまだ公開していません。</p>
+          )}
         </div>
       </section>
 
       <section className="section" id="access">
-        <div className="sectionHead"><h2>アクセス</h2></div>
+        <div className="sectionHead">
+          <h2>アクセス</h2>
+        </div>
         <div className={styles.panel}>
-          <p>{store.address}</p>
-          <p className="muted" style={{ marginTop: "0.5rem" }}>
-            地図埋め込みは住所確定後に追加
-          </p>
+          <p>{store.accessNote}</p>
+          {store.address ? <p style={{ marginTop: "0.5rem" }}>{store.address}</p> : null}
         </div>
       </section>
     </>

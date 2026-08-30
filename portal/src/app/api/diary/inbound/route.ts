@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ingestHeavenDiary, type InboundPayload } from "@/lib/diary-inbound";
+import { collectFormFiles, saveInboundImageFiles } from "@/lib/diary-media";
 
 export const runtime = "nodejs";
 
 /**
- * ヘブン「他サイトへの同時投稿」→ メール受信サービス → webhook。
- * JSON / Mailgun風 multipart 対応。DIARY_INBOUND_SECRET があれば secret 必須。
+ * ヘブン「他サイトへの同時投稿」→ メール受信サービス → この webhook。
+ * ヘブン側をこちらから操作する実装はない。JSON / Mailgun 風 multipart。
  */
 export async function POST(req: NextRequest) {
   const expected = process.env.DIARY_INBOUND_SECRET;
@@ -20,13 +21,19 @@ export async function POST(req: NextRequest) {
       contentType.includes("application/x-www-form-urlencoded")
     ) {
       const form = await req.formData();
+      const files = collectFormFiles(form);
+      const saved = await saveInboundImageFiles(files);
       payload = {
-        to: String(form.get("recipient") || form.get("to") || form.get("To") || ""),
+        to: String(
+          form.get("recipient") || form.get("to") || form.get("To") || "",
+        ),
+        from: String(form.get("from") || form.get("From") || form.get("sender") || ""),
         subject: String(form.get("subject") || form.get("Subject") || ""),
         text: String(
           form.get("body-plain") || form.get("text") || form.get("stripped-text") || "",
         ),
-        html: String(form.get("body-html") || form.get("html") || ""),
+        html: String(form.get("body-html") || form.get("html") || form.get("stripped-html") || ""),
+        imageUrls: saved,
         secret: String(form.get("secret") || req.headers.get("x-diary-secret") || ""),
       };
     } else {
@@ -36,9 +43,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
 
-  if (!payload.to) {
-    return NextResponse.json({ error: "to is required" }, { status: 400 });
-  }
+  const headerSecret = req.headers.get("x-diary-secret");
+  if (headerSecret && !payload.secret) payload.secret = headerSecret;
 
   const result = await ingestHeavenDiary(payload, expected);
   if (!result.ok) {
@@ -50,12 +56,12 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   return NextResponse.json({
     service: "diary-inbound",
-    hint: "POST JSON or multipart from Heaven email forward / Mailgun inbound",
+    hint: "Heaven simultaneous-post email → Mailgun/SendGrid inbound → POST here. No Heaven-side product work.",
     example: {
-      to: "diary+misaki@your-domain.com",
+      to: "diary@your-domain.com",
+      from: "美咲 <noreply@cityheaven.net>",
       subject: "今日の出勤",
-      text: "本文です",
-      secret: "(if DIARY_INBOUND_SECRET is set)",
+      text: "こんにちは、美咲です。",
     },
   });
 }

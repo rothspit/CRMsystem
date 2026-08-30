@@ -18,17 +18,18 @@
     </nav>
   </header>
 
-  <p class="page-note">/diary — ポータル横断の写メ日記。投稿はヘブン同時投稿メール転送。自前の投稿UIは当面つくらない</p>
+  <p class="page-note">/diary — ヘブン同時投稿の受け口。自前の投稿UIはつくらない</p>
 
   <section class="section">
     <div class="section-head">
       <h2>写メ日記</h2>
-      <p>全店の最新。店舗・在籍で絞れる</p>
+      <p>全店の最新。店舗で絞れる</p>
     </div>
 
     <div class="filter-row">
       <a class="is-active" href="diary.html">すべて</a>
-      <a href="diary.html">渋谷店</a>
+      <a href="diary.html">西船橋店</a>
+      <a href="diary.html">葛西店</a>
       <a href="diary.html">千葉店</a>
     </div>
 
@@ -36,9 +37,9 @@
       <a class="diary-item wire" href="diary-detail.html">
         <div class="diary-thumb wire">写真</div>
         <div>
-          <div class="meta">2026.08.29 14:20　｜　美咲（渋谷）</div>
-          <h3>タイトル（仮）今日の出勤です</h3>
-          <p class="excerpt">本文プレビュー。ヘブンから転送された本文がここに入る…</p>
+          <div class="meta">2026.08.29 14:20　｜　美咲（西船橋）</div>
+          <h3>今日の出勤です（仮）</h3>
+          <p class="excerpt">ヘブンから届いた本文プレビュー…</p>
         </div>
       </a>
       <a class="diary-item wire" href="diary-detail.html">
@@ -52,7 +53,7 @@
       <a class="diary-item wire" href="diary-detail.html">
         <div class="diary-thumb wire">写真</div>
         <div>
-          <div class="meta">2026.08.28 21:40　｜　優子（渋谷）</div>
+          <div class="meta">2026.08.28 21:40　｜　あかり（葛西）</div>
           <h3>タイトル（仮）</h3>
           <p class="excerpt">本文プレビュー…</p>
         </div>
@@ -62,14 +63,13 @@
 
   <section class="section">
     <div class="flow-box wire">
-      <h3>転送フロー（運用）</h3>
+      <h3>流れ（運用）</h3>
       <ol>
-        <li>在籍ごとにポータル側の投稿用メールアドレスを発行</li>
-        <li>ヘブン「他サイトへの同時投稿」にそのアドレスを登録</li>
-        <li>在籍がヘブンに写メ日記を投稿 → メールでポータル受信</li>
-        <li>件名・本文・画像をパースして Diary として保存・公開</li>
+        <li>子がヘブンに写メ日記を書く（今までどおり）</li>
+        <li>ヘブンの同時投稿でポータルの受信箱に届く</li>
+        <li>件名・本文・写真を公開する</li>
       </ol>
-      <p class="muted" style="margin:0.75rem 0 0">※ ヘブン側に在籍のメールアドレス登録が必須。逆転送（ポータル→ヘブン）は設定しない（重複投稿防止）</p>
+      <p class="muted" style="margin:0.75rem 0 0">ヘブン側をこちらからいじる必要はない。ポータルからヘブンへは出さない。</p>
     </div>
   </section>
 

@@ -45,3 +45,10 @@
   color: var(--ink);
   letter-spacing: 0.06em;
 }
+.featured {
+  min-height: 12rem;
+  padding: 2rem 1.75rem;
+}
+.featured strong {
+  font-size: 2rem;
+}

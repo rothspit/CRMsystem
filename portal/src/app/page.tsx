@@ -4,12 +4,13 @@ import { DiaryItem } from "@/components/DiaryItem";
 import { SiteHeader } from "@/components/SiteHeader";
 import { StoreTile } from "@/components/StoreTile";
 import { listDiaries } from "@/lib/diary-store";
-import { BRAND, casts, getStoreById, stores } from "@/lib/seed";
+import { BRAND, casts, getStoreById, primaryStores } from "@/lib/seed";
 import styles from "./page.module.css";
 
 export default async function HomePage() {
   const diaries = (await listDiaries()).slice(0, 3);
   const spotlight = casts.slice(0, 4);
+  const [flagship, ...rest] = primaryStores();
 
   return (
     <>
@@ -20,12 +21,16 @@ export default async function HomePage() {
         <h1 className={styles.brand}>{BRAND.name}</h1>
         <p className={styles.tagline}>{BRAND.tagline}</p>
         <div className="btnRow" style={{ justifyContent: "center" }}>
-          <Link className="btn btnPrimary" href="/stores/shibuya">
-            渋谷店を見る
-          </Link>
-          <Link className="btn" href="/stores/chiba">
-            千葉店を見る
-          </Link>
+          {flagship ? (
+            <Link className="btn btnPrimary" href={`/stores/${flagship.slug}`}>
+              {flagship.name}を見る
+            </Link>
+          ) : null}
+          {rest.map((s) => (
+            <Link key={s.id} className="btn" href={`/stores/${s.slug}`}>
+              {s.name}を見る
+            </Link>
+          ))}
         </div>
       </section>
 
@@ -34,8 +39,9 @@ export default async function HomePage() {
           <h2>店舗を選ぶ</h2>
           <p>ブランドはひとつ。お店はあなたの街に。</p>
         </div>
-        <div className="grid2">
-          {stores.map((s) => (
+        {flagship ? <StoreTile store={flagship} featured /> : null}
+        <div className="grid2" style={{ marginTop: "1rem" }}>
+          {rest.map((s) => (
             <StoreTile key={s.id} store={s} />
           ))}
         </div>
@@ -44,7 +50,7 @@ export default async function HomePage() {
       <section className="section">
         <div className="sectionHead">
           <h2>写メ日記</h2>
-          <p>ヘブンからの転送で更新されます</p>
+          <p>ヘブンの同時投稿で届きます</p>
         </div>
         <div className="diaryList">
           {diaries.map((d) => (

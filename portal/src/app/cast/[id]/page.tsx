@@ -43,9 +43,6 @@ export default async function CastPage({ params }: Props) {
             <h3>出勤メモ</h3>
             <p>{cast.scheduleNote}</p>
           </div>
-          <p className="muted" style={{ marginBottom: "1rem" }}>
-            転送アドレス（運用）: {cast.inboundEmailLocal}@（ドメイン）
-          </p>
           <div className="btnRow">
             <a className="btn btnPrimary" href={store ? `/stores/${store.slug}` : "/stores"}>
               店舗に戻る
@@ -58,7 +55,7 @@ export default async function CastPage({ params }: Props) {
       <section className="section" id="diary">
         <div className="sectionHead">
           <h2>{cast.name}の写メ日記</h2>
-          <p>ヘブン転送分</p>
+          <p>ヘブン同時投稿で届いた分</p>
         </div>
         <div className="diaryList">
           {diaries.length ? (
